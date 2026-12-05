@@ -11,4 +11,6 @@ Rails.application.configure do
   config.active_record.migration_error = :page_load
   # Allow all hosts in tests — ActionDispatch::Integration::Session uses www.example.com by default.
   config.hosts = []
+  # thecore_backend_commons adds has_many_attached to every model at boot (config/storage.yml).
+  config.active_storage.service = :test
 end
