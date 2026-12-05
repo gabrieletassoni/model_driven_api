@@ -10,8 +10,12 @@ RSpec.describe "Default json_attrs (DefaultModuleRegistry)" do
       expect(RoleUser.include?(ModelDrivenApiDefaultJsonAttrs)).to be true
     end
 
-    it "responds to .json_attrs with the sensible default (all columns, no methods, no associations)" do
-      expect(RoleUser.json_attrs).to eq(except: [])
+    # The default is `except: []` (all columns, no associations). thecore_backend_commons >= 3.14
+    # includes BaseApplicationRecordConcern after it, which merges its own methods in.
+    it "responds to .json_attrs with the sensible default (all columns, no associations)" do
+      expect(RoleUser.json_attrs[:except]).to eq([])
+      expect(RoleUser.json_attrs.keys - %i[except methods]).to be_empty
+      expect(Array(RoleUser.json_attrs[:methods])).to all(satisfy { |m| RoleUser.new.respond_to?(m, true) })
     end
 
     it "lands json_attrs as an *own* method, satisfying the info_controller's instance_methods(false) check" do
@@ -60,7 +64,7 @@ RSpec.describe "Default json_attrs (DefaultModuleRegistry)" do
       expect(json["role_users"]).to have_key("created_at")
       expect(json["role_users"]["associations"]["belongs_to"]).to match_array(%w[role user])
       expect(json["role_users"]).to have_key("methods")
-      expect(json["role_users"]["methods"]).to be_nil
+      expect(json["role_users"]["methods"]).to eq(Array(RoleUser.json_attrs[:methods]).map(&:to_s).presence)
     end
 
     it "/dsl exposes the resolved default json_attrs for the default-only model -- not nil" do
@@ -69,7 +73,8 @@ RSpec.describe "Default json_attrs (DefaultModuleRegistry)" do
 
       json = JSON.parse(response.body)
       expect(json).to have_key("role_users")
-      expect(json["role_users"]).to eq("except" => [])
+      expect(json["role_users"]).to eq(RoleUser.json_attrs.as_json)
+      expect(json["role_users"]["except"]).to eq([])
     end
 
     it "/dsl still exposes Role's customized json_attrs unaffected by the default" do

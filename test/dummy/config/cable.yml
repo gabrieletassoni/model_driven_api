@@ -1,0 +1,14 @@
+# Action Cable adapters (thecore_backend_commons, thecore ADR 0017 stage 2). Production: Solid Cable,
+# its table (solid_cable_messages, from the gem's migration) in the app's own database, no
+# connects_to: the web process and the job worker broadcast to the same table, every web process
+# polls it. Written by `bin/rails generate thecore_backend_commons:install`.
+development:
+  adapter: async
+
+test:
+  adapter: test
+
+production:
+  adapter: solid_cable
+  polling_interval: 0.1.seconds
+  message_retention: 1.day
