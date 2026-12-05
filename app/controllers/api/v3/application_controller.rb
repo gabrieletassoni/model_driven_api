@@ -5,23 +5,23 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     authorize! :index, @model unless custom_action?
 
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
-    scope = apply_filters(@model.all)
+    scope = apply_filters(authorized_scope(:index))
     scope = apply_sorting(scope)
 
     pagy, records = pagy(scope, page: page_number, limit: page_size)
 
     serializer = Api::V3::SerializerFactory.serializer_for(@model)
-    render json: serializer.new(records, **serializer_opts).serializable_hash.merge(meta: { total: pagy.count }),
-           status: :ok
+    render json: serializer.new(records, **serializer_opts).serializable_hash.merge(meta: {total: pagy.count}),
+      status: :ok
   end
 
   def show
     authorize! :show, @record unless custom_action?
 
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
     serializer = Api::V3::SerializerFactory.serializer_for(@model)
     render json: serializer.new(@record, **serializer_opts).serializable_hash, status: :ok
@@ -31,7 +31,7 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     authorize! :create, @model unless custom_action?
 
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
     record = @model.new(jsonapi_attributes)
     create_once(record) do
@@ -44,7 +44,7 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     authorize! :update, @record unless custom_action?
 
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
     @record.update!(jsonapi_attributes)
     serializer = Api::V3::SerializerFactory.serializer_for(@model)
@@ -57,7 +57,7 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     authorize! :destroy, @record unless custom_action?
 
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
     @record.destroy!
     head :no_content

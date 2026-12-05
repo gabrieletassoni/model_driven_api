@@ -20,18 +20,18 @@ class Api::V2::ApplicationController < ActionController::API
 
     # Custom Action
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
     # Normal Index Action with Ransack querying
     # Keeping this automation can be too dangerous and lead to unpredicted results
     # TODO: Remove it
     # @q = (@model.column_names.include?("user_id") ? @model.where(user_id: current_user.id) : @model).ransack(@query.presence|| params[:q])
     Rails.logger.debug("Querying for #{@model} with #{@query}: #{@query.presence || params[:q]}")
-    @q = @model.ransack(@query.presence || params[:q])
-    page = (@page.presence || params[:page])
-    per = (@per.presence || params[:per])
+    @q = authorized_scope(:index).ransack(@query.presence || params[:q])
+    page = @page.presence || params[:page]
+    per = @per.presence || params[:per]
     # pages_info = (@pages_info.presence || params[:pages_info])
-    count = (@count.presence || params[:count])
+    count = @count.presence || params[:count]
     @records_count = @q.result.length
     Rails.logger.debug("Found #{@records_count.inspect} records")
     @records_all = @q.result
@@ -43,24 +43,24 @@ class Api::V2::ApplicationController < ActionController::API
     response.set_header("Content-Range", "#{@model.table_name} #{range_start}-#{range_end}/#{@records.total_count}")
 
     # puts "ALL RECORDS FOUND: #{@records_all.inspect}"
-    status = @records_count.zero? && params[:always_ok].blank? ? 404 : 200
+    status = (@records_count.zero? && params[:always_ok].blank?) ? 404 : 200
     # puts "If it's asked for page number, then paginate"
     return render json: @records.as_json(json_attrs), status: status if !page.blank? # (@json_attrs || {})
-    #puts "if you ask for count, then return a json object with just the number of objects"
-    return render json: { count: @records_count } if !count.blank?
-    #puts "Default"
+    # puts "if you ask for count, then return a json object with just the number of objects"
+    return render json: {count: @records_count} if !count.blank?
+    # puts "Default"
     json_out = @records_all.as_json(json_attrs)
-    #puts "JSON ATTRS: #{json_attrs}"
-    #puts "JSON OUT: #{json_out}"
-    render json: json_out, status: status #(@json_attrs || {})
+    # puts "JSON ATTRS: #{json_attrs}"
+    # puts "JSON OUT: #{json_out}"
+    render json: json_out, status: status # (@json_attrs || {})
   end
 
   def show
-    authorize! :show, @record_id.presence || @model unless custom_action?
+    authorize! :show, @record unless custom_action?
 
     # Custom Show Action
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
     # Normal Show
     result = @record.to_json(json_attrs)
@@ -73,7 +73,7 @@ class Api::V2::ApplicationController < ActionController::API
     authorize! :create, @record.presence || @model unless custom_action?
     # Custom Action
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
     # Keeping this automation can be too dangerous and lead to unpredicted results
     # TODO: Remove it
     # @record.user_id = current_user.id if @model.column_names.include? "user_id"
@@ -86,7 +86,7 @@ class Api::V2::ApplicationController < ActionController::API
 
     # Custom Action
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
     # Normal Update Action
     # Use save! to be sure to raise an exception if the record is not valid and to trigger all the callbacks for the model during update
@@ -102,6 +102,7 @@ class Api::V2::ApplicationController < ActionController::API
   def update_multi
     authorize! :update, @model
     ids = params[:ids].split(",")
+    authorize_each!(:update, ids)
     @model.where(id: ids).update!(@body)
     render json: ids.to_json, status: 200
   end
@@ -111,7 +112,7 @@ class Api::V2::ApplicationController < ActionController::API
 
     # Custom Action
     status, result, status_number = check_for_custom_action
-    return render json: result, status: (status_number.presence || 200) if status == true
+    return render json: result, status: status_number.presence || 200 if status == true
 
     # Normal Destroy Action
     # A validation/before_destroy guard (e.g. dependent: :restrict_with_error) blocking this
@@ -125,11 +126,25 @@ class Api::V2::ApplicationController < ActionController::API
 
     # Normal Destroy Action
     ids = params[:ids].split(",")
+    authorize_each!(:destroy, ids)
     @model.where(id: ids).destroy!(@body)
     render json: ids.to_json, status: 200
   end
 
   private
+
+  # The records of @model the caller may `action`. CanCanCan ignores a rule's conditions when it
+  # authorizes a class (`authorize! :index, @model` passes for `can :read, Thing, user_id: user.id`),
+  # so a query that lists records must be scoped by them too. Rules without conditions (the
+  # Role/Permission ones, admins' `can :manage, :all`) match every record and leave it unscoped.
+  def authorized_scope(action)
+    @model.accessible_by(current_ability, action)
+  end
+
+  # Checks every record before touching any, so a refused one leaves all of them unchanged.
+  def authorize_each!(action, ids)
+    @model.where(id: ids).find_each { |record| authorize! action, record }
+  end
 
   # Returns true for any custom action request (public or authenticated).
   # Custom actions are self-contained and handle their own authorization logic;
@@ -146,7 +161,11 @@ class Api::V2::ApplicationController < ActionController::API
     model_name = params[:ctrl].to_s.classify
     action_name = params[:action_name].to_s
     # Ensure the endpoint class is loaded so its public_action declarations are registered.
-    ("Endpoints::#{model_name}".constantize rescue nil)
+    begin
+      "Endpoints::#{model_name}".constantize
+    rescue
+      nil
+    end
     NonCrudEndpoints.public_action?(model_name, action_name)
   end
 
@@ -171,14 +190,14 @@ class Api::V2::ApplicationController < ActionController::API
   def bearer_token
     pattern = /^Bearer /
     header = request.headers["Authorization"]
-    header.gsub(pattern, "") if header && header.match(pattern)
+    header.gsub(pattern, "") if header&.match(pattern)
   end
 
   def class_exists?(class_name)
     klass = Module.const_get(class_name)
-    return klass.is_a?(Class)
+    klass.is_a?(Class)
   rescue NameError
-    return false
+    false
   end
 
   def authenticate_request
@@ -194,7 +213,7 @@ class Api::V2::ApplicationController < ActionController::API
     Rails.logger.debug("Checking for authorization with AuthorizeApiRequest if current_user not already present -> current_user: #{@current_user}")
 
     check_authorization AuthorizeApiRequest.call(request) unless @current_user
-    return unauthenticated!(OpenStruct.new({ message: @auth_errors })) unless @current_user
+    return unauthenticated!(OpenStruct.new({message: @auth_errors})) unless @current_user
 
     current_user = @current_user
     params[:current_user_id] = @current_user.id
@@ -203,13 +222,10 @@ class Api::V2::ApplicationController < ActionController::API
     response.set_header("Token", JsonWebToken.encode(user_id: current_user.id))
   end
 
+  # The actions using @record check it against the caller's abilities (`authorize! action, @record`).
   def find_record
-    record_id ||= (params[:path].split("/").second.to_i rescue nil)
-    # Keeping this automation can be too dangerous and lead to unpredicted results
-    # TODO: Remove it
-    # @record = @model.column_names.include?("user_id") ? @model.where(id: (record_id.presence || @record_id.presence || params[:id]), user_id: current_user.id).first : @model.find((@record_id.presence || params[:id]))
-    @record = @model.find((@record_id.presence || params[:id]))
-    return not_found! if @record.blank?
+    @record = @model.find(params[:id])
+    not_found! if @record.blank?
   end
 
   # A model may declare `self.creation_key`: the columns identifying a record its client
@@ -277,7 +293,11 @@ class Api::V2::ApplicationController < ActionController::API
     from_params = nil
     JSON_ATTRS_PARAMS.each { |key| from_params = params[key].deep_symbolize_keys if params[key].present? }
     return Api::V2::RequestJsonAttrs.from_params(from_params) if from_params.present?
-    @json_attrs.presence || @model.json_attrs.presence || {} rescue {}
+    begin
+      @json_attrs.presence || @model.json_attrs.presence || {}
+    rescue
+      {}
+    end
   end
 
   def extract_model
@@ -285,7 +305,11 @@ class Api::V2::ApplicationController < ActionController::API
     # A catchall or custom-action path that names no class: nothing can serve it (the CRUD and
     # the dispatcher need a class). Info endpoints resolve no model on purpose and carry neither param.
     return not_found! if @model.nil? && (params[:path].present? || params[:ctrl].present?)
-    @body = (params[@model.model_name.singular].presence || params[@model.model_name.route_key]) rescue params
+    @body = begin
+      params[@model.model_name.singular].presence || params[@model.model_name.route_key]
+    rescue
+      params
+    end
   rescue Api::ModelResolver::NotFound
     not_found!
   end

@@ -1,4 +1,8 @@
-## [Unreleased]
+## [3.21.0] - 2026-12-05
+
+### Security
+- **CRUD authorization holds on the records, not only on the model** (host Odoo #6517). CanCanCan ignores a rule's conditions when it authorizes a class, so with `can :manage, Thing, user_id: user.id` (myiot) or `can :read, Todo, todo_assignees: { user_id: user.id }` (mytask) any authenticated user could read another user's record with v2 `show`, list every record with v2 and v3 `index`, and update or destroy any record with v2 `update_multi`/`destroy_multi`. Now `show` authorizes the record, `index` lists only `accessible_by(current_ability, :index)` (the v2 404-on-empty contract and the Ransack query apply on top), and the multi actions check every record before changing any. Abilities without conditions (the Role/Permission/Predicate ones, admins' `can :manage, :all`) match every record and see exactly what they saw before. v2 `find_record` no longer computes an unused `record_id`.
+
 
 ### Development
 - Lint with `standard` (`bundle exec standardrb`), run by CI before the specs. Older offenses are frozen per file in `.standard_todo.yml`; the request-options and hidden-secrets files and specs are clean.
