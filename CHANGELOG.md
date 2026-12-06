@@ -1,3 +1,11 @@
+## [3.21.1] - 2026-12-06
+
+### Security
+- **The WebSocket verifies JWTs with `JsonWebToken.decode`** (thecore_backend_commons#12, model_driven_api#9): the engine registers it as `ThecoreBackendCommons.jwt_decoder`, the extension point thecore_backend_commons 3.17.0 introduced in place of its `defined?(::JsonWebToken)` probe. Without it, a host on 3.17.0 verified WebSocket tokens with the default HS256 decoder, which skips the `UsedToken` single-session check (`ALLOW_MULTISESSIONS=false`) and refuses tokens signed with `SECRET_KEY_BASE_PREVIOUS` inside their window. Requires `thecore_backend_commons >= 3.17, < 4`.
+
+### Development
+- The Dummy app's `ApplicationCable::Connection`/`Channel` are real Action Cable classes and its schema has `action_text_rich_texts`: the thecore ATOMs now depend on the whole `rails` gem, so `rails/all` loads Action Text and Action Cable.
+
 ## [3.21.0] - 2026-12-05
 
 ### Security

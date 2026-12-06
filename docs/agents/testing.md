@@ -15,7 +15,7 @@ The dummy app (`test/dummy/`) isolates the engine from host-app concerns. It run
 - `spec/factories/users.rb` — uses `BCrypt::Password.create(...)` directly (no Devise).
 - `spec/factories/roles.rb` — Role factory; `spec/requests/api/v3/roles_spec.rb` is the v3 integration test (26 tests against `Role`, the canonical model from `thecore_auth_commons`).
 
-**`has_rich_text` stub** — the dummy app stubs ActionText's `has_rich_text` macro via an `ActiveSupport.on_load(:active_record)` block. The stub must actually define the named instance method (returning `nil`) so that `rich_content_html` (injected by `thecore_backend_commons`) can call `rich_content` without raising `NoMethodError`. A no-op `def has_rich_text(*); end` is insufficient.
+**`has_rich_text` stub** — the dummy app stubs ActionText's `has_rich_text` macro via an `ActiveSupport.on_load(:active_record)` block. The stub must actually define the named instance method (returning `nil`) so that `rich_content_html` (injected by `thecore_backend_commons`) can call `rich_content` without raising `NoMethodError`. A no-op `def has_rich_text(*); end` is insufficient. Since 3.21.1 the stub is inert (`unless respond_to?(:has_rich_text)`): the thecore ATOMs depend on the whole `rails` gem, so `rails/all` loads Action Text, the real macro is used and the schema carries `action_text_rich_texts`; Action Cable loads too, and `app/channels/application_cable/` holds real Action Cable classes (the WebSocket JWT decoder spec connects through them).
 
 ```ruby
 # test/dummy/config/application.rb — correct stub

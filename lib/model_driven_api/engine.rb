@@ -27,6 +27,14 @@ module ModelDrivenApi
       RawSqlGrants.report_at_boot if defined?(::Rails::Server)
     end
 
+    # The WebSocket (thecore_backend_commons' ApplicationCable::Connection) verifies JWTs through
+    # ThecoreBackendCommons.jwt_decoder (thecore ADR 0014 kind B, thecore_backend_commons#12): we
+    # register ours, so it refuses a token a newer login invalidated (UsedToken, single session)
+    # and accepts one signed with SECRET_KEY_BASE_PREVIOUS inside its window, exactly as REST does.
+    initializer :register_jwt_decoder do
+      ThecoreBackendCommons.jwt_decoder = ->(token) { JsonWebToken.decode(token) }
+    end
+
     initializer :append_migrations do |app|
       unless app.root.to_s == root.to_s
         config.paths["db/migrate"].expanded.each do |expanded_path|
