@@ -25,6 +25,18 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_25_150000) do
     t.index ["name"], name: "index_actions_on_name", unique: true
   end
 
+  # ActionText (rails/all loads it now that the thecore ATOMs depend on the whole `rails` gem):
+  # thecore_backend_commons' ApplicationRecord concern declares has_rich_text :rich_content.
+  create_table "action_text_rich_texts", force: :cascade do |t|
+    t.string "name", null: false
+    t.text "body"
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["record_type", "record_id", "name"], name: "index_action_text_rich_texts_uniqueness", unique: true
+  end
+
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
