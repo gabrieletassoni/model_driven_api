@@ -249,3 +249,8 @@ $RECYCLE.BIN/
 *.pid
 *.sqlite
 *.sqlite3
+
+# ATOM CI line: rubocop's download of the shared base, the CI Gemfile wrapper and its lock.
+.rubocop-https*
+Gemfile.atom-ci
+Gemfile.atom-ci.lock

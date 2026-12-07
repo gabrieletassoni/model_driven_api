@@ -1,0 +1,8 @@
+# Lint base: the ATOM CI line's shared rubocop config (ADR 0011). .rubocop_todo.yml freezes the
+# offences that existed when lint started blocking; new code may not add any.
+inherit_from:
+  - https://raw.githubusercontent.com/gabrieletassoni/thecore/atom-ci/v3/ci/rubocop.yml
+  - .rubocop_todo.yml
+inherit_mode:
+  merge:
+    - Exclude # The todo's per-file lists add to each cop's default Exclude instead of replacing it.

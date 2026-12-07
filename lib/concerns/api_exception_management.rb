@@ -7,7 +7,7 @@ module ApiExceptionManagement
             # first, so the StandardError catch-all must be declared FIRST. Declared last (as it
             # was until 3.11.0) it shadowed every specific handler below: in production every
             # AccessDenied (wrong login credentials), RecordNotFound, RecordInvalid, CanCan
-            # denial... answered 500. Covered by spec/lib/concerns/api_exception_management_spec.rb.
+            # denial... answered 500. Covered by test/lib/concerns/api_exception_management_test.rb.
             rescue_from StandardError, with: :fivehundred!
             rescue_from CanCan::AccessDenied, with: :unauthorized!
             rescue_from AuthenticateUser::AccessDenied, with: :unauthenticated!
