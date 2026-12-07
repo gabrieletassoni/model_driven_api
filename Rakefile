@@ -1,17 +1,14 @@
-# frozen_string_literal: true
+require "bundler/setup"
 
 require "bundler/gem_tasks"
 require "rake/testtask"
 
-APP_RAKEFILE = File.expand_path("test/dummy/Rakefile", __dir__)
-load "rails/tasks/engine.rake"
-
+# The ATOM CI line's test job runs `rake test` from the ATOM's root (thecore ADR 0011).
 Rake::TestTask.new(:test) do |t|
   t.libs << "test"
-  t.libs << "lib"
-  t.test_files = FileList["test/**/test_*.rb"]
+  t.pattern = "test/**/*_test.rb"
+  t.verbose = false
+  t.warning = false
 end
 
-# require "standard/rake"
-
-task default: %i[test standard]
+task default: :test

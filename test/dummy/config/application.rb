@@ -42,20 +42,6 @@ module Dummy
     config.autoload_paths  += Dir["#{dummy_root}/app/*/"]
     config.eager_load_paths += Dir["#{dummy_root}/app/*/"]
 
-    # Ensure Ability is defined before engine after_initialize hooks include into it.
-    initializer "dummy.missing_ar_macros", before: :run_load_hooks do
-      # Stub Action Text macro — actiontext gem not installed in this api_only dummy.
-      # Also stub rails_admin DSL macro — rails_admin gem not installed.
-      ActiveSupport.on_load(:active_record) do
-        extend(Module.new do
-          def has_rich_text(*names)
-            names.each { |name| define_method(name) { nil } }
-          end
-          def rails_admin(*args, &block); end
-        end) unless respond_to?(:has_rich_text)
-      end
-    end
-
     initializer "dummy.preload_stubs", before: :run_load_hooks do
       require File.expand_path("../app/models/application_record", __dir__)
       require File.expand_path("../app/models/user", __dir__)

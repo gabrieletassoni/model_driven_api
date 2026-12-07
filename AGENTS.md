@@ -212,17 +212,17 @@ end
 
 ## Testing
 
-Tests live in `spec/` (RSpec preferred). Run `bundle exec rspec` from the submodule root.
+Tests live in `test/` (minitest only, Dummy app on PostgreSQL). Run `bundle exec rake test` from the gem root (`docs/agents/testing.md`).
 
-Key spec locations:
-- `spec/lib/api/v3/serializer_factory_spec.rb` — 17 unit tests for `SerializerFactory` (only:, except:, methods:, include:, nested serializers, memoization, host-app override)
-- `spec/requests/api/v3/roles_spec.rb` — 26 integration tests for the full v3 CRUD + auth stack: index/show/create/patch/delete, pagination, filtering, sorting, sparse fieldsets, hybrid sideloading
+Key test locations:
+- `test/lib/api/v3/serializer_factory_test.rb` — 17 unit tests for `SerializerFactory` (only:, except:, methods:, include:, nested serializers, memoization, host-app override)
+- `test/requests/api/v3/roles_test.rb` — 26 integration tests for the full v3 CRUD + auth stack: index/show/create/patch/delete, pagination, filtering, sorting, sparse fieldsets, hybrid sideloading
 
 ### Test infrastructure gotchas
 
 - **Schema is generated, not hand-maintained.** `test/dummy/db/schema.rb` is derived from the dependency chain migrations (`thecore_auth_commons`, `thecore_settings`, `model_driven_api`, `active_storage`). Regenerate with `RAILS_ENV=test bundle exec rake db:migrate db:schema:dump`. Never add host-app models (e.g. `Article`, `Plant`) to the dummy app; use models from the dependency chain (`Role`, `User`).
-- `spec/spec_helper.rb` `before(:suite)` re-overrides `Ability#initialize` to grant `can :manage, :all`. The permissions tables exist but are empty; without this patch `ThecoreAuthCommonsCanCanCanConcern` would resolve zero abilities for every user.
-- The `application/vnd.api+json` body parser must be tested via `params: payload.to_json` with `"Content-Type" => "application/vnd.api+json"` headers — RSpec request specs honour this.
+- `test/test_helper.rb` re-overrides `Ability#initialize` to grant `can :manage, :all`. The permissions tables exist but are empty; without this patch `ThecoreAuthCommonsCanCanCanConcern` would resolve zero abilities for every user.
+- The `application/vnd.api+json` body parser must be tested via `params: payload.to_json` with `"Content-Type" => "application/vnd.api+json"` headers — integration tests honour this.
 
 ## Security scanning and agent skills
 
