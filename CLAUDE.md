@@ -2,7 +2,7 @@
 
 This is a Rails engine gem (`model_driven_api`) that auto-generates a versioned REST API at `/api/v2/` (plain JSON, Ransack-powered) and `/api/v3/` (JSON:API-compliant) by introspecting ActiveRecord models at runtime. It lives as a git submodule inside a parent Thecore application.
 
-Every request goes through `Api::V2::ApplicationController` (v3 inherits it): JWT auth, model resolution, CanCan authorization, CRUD. Public gem on GitHub; `.github/workflows/gempush.yml` runs the test suite (PostgreSQL 15, Ruby 3.3, JUnit report kept as the `junit` artifact) on every push and pull request on `release/3`; on a push its `publish` job runs only when the tests are green, and only for a version in `lib/*/version.rb` with no tag yet: it pushes the gem to RubyGems, then tags it and creates the GitHub release with the JUnit report attached. If a rerun finds the version already on RubyGems (the tag push failed after the gem push), it skips the push and creates the tag and the release. A red test never publishes.
+Every request goes through `Api::V2::ApplicationController` (v3 inherits it): JWT auth, model resolution, CanCan authorization, CRUD. Public gem on GitHub, on the **ATOM CI line** (thecore ADRs 0011–0016): `.github/workflows/gempush.yml` is only a thin caller of `gabrieletassoni/thecore/.github/workflows/atom-ci.yml@atom-ci/v3`, which lints (rubocop on the shared base), runs the minitest suite in `test/dummy` on PostgreSQL with the SimpleCov floor in `.coverage-floor.yml`, runs brakeman and bundler-audit, builds the SBOM and the licence gate (blocking) on every push, PR and nightly; a push to `release/3` with a new version in `lib/model_driven_api/version.rb` publishes it to RubyGems only when every job is green, with the SBOM on the GitHub release. Behaviour inventory and the Optional integrations classification (ADR 0014): `docs/BEHAVIOUR_INVENTORY.md`.
 
 ## Where things are
 
@@ -16,7 +16,7 @@ lib/api/                 model_resolver, custom_action_dispatcher, subject_sessi
                          open_api/{base,v2,v3}, v3/serializer_factory
 lib/                     json_web_token.rb, safe_sql_executor.rb, non_crud_endpoints.rb, concerns/
 config/initializers/     after_initialize_for_model_driven_api.rb, default_json_attrs_registration.rb, request_json_attrs.rb
-spec/  test/dummy/       RSpec + PostgreSQL dummy app
+test/  test/dummy/       minitest + PostgreSQL Dummy app (test/support: records, env, auth helpers)
 docs/adr/  docs/agents/  GLOSSARY.md  AGENTS.md (orientation map)
 ```
 
@@ -29,29 +29,30 @@ docs/adr/  docs/agents/  GLOSSARY.md  AGENTS.md (orientation map)
 | Custom actions (`?do=`, `NonCrudEndpoints`, `public_action`, subject actions and subject sessions), PushSubscriber endpoints | `docs/agents/custom-actions.md` |
 | JWT and key rotation, raw SQL, `info/version`, `info/settings`, OpenAPI generation | `docs/agents/jwt-raw-sql-info-openapi.md` |
 | Key invariants and gotchas (full text of the rules below) | `docs/agents/invariants-and-gotchas.md` |
-| Dummy app, schema, spec helpers | `docs/agents/testing.md` |
+| Dummy app, schema, test helpers | `docs/agents/testing.md` |
 | CodeQL, secret scanning, Dependabot, `brakeman.ignore` | `docs/agents/security-scanning.md` |
 | Issues (GitHub), triage labels, glossary/ADR layout | `docs/agents/issue-tracker.md`, `triage-labels.md`, `domain.md` |
 
 ## Commands
 
 ```bash
-# Run specs (from inside the submodule directory)
-bundle exec rspec
-# As CI does, with the JUnit XML
-bundle exec rspec --format progress --format RspecJunitFormatter --out tmp/junit/rspec.xml
+# Tests, as CI does (from the gem root; PG* variables or DATABASE_URL for the server,
+# MODEL_DRIVEN_API_TEST_DB for a database of your own)
+(cd test/dummy && RAILS_ENV=test bin/rails db:create)   # first run
+bundle exec rake test
+bundle exec rake test TEST=test/lib/json_web_token_test.rb
 
-# Lint (CI runs it before the specs, and a red lint never publishes)
-bundle exec standardrb
+# Lint: rubocop at the version pinned by the line (ci/versions.yml, 1.93.0 + rubocop-rails 2.38.0)
+rubocop _1.93.0_
 
 # Release a new version:
-# 1. Bump lib/model_driven_api/version.rb
-# 2. Commit and push to release/3 — CI publishes it only if the specs are green
+# 1. Bump lib/model_driven_api/version.rb (and CHANGELOG.md)
+# 2. Commit and push to release/3: the line publishes it only if every job is green
 ```
 
-Lint: `standard` (Gemfile, `.standard.yml`). Files that had offenses when it was added (2026-11-26) are listed in `.standard_todo.yml` and not linted: when you touch one, fix it (`bundle exec standardrb --fix <file>`, check the diff) and remove its entry; never add an entry. `Style/EvalWithLocation` is disabled inline where a spec fakes a method's file on purpose.
+Lint: `.rubocop.yml` inherits the line's shared base; `.rubocop_todo.yml` freezes the offences that existed at the adoption (2026-12-07, refreshed 2026-12-10 for the 3.22–3.23 subject-session code). Lint blocks from then on: new code is clean, and a file you touch gets its frozen offences fixed when practical (never mass-autocorrect, never add todo entries for new code).
 
-Tests run on PostgreSQL only, never SQLite. First run: `RAILS_ENV=test bin/rails db:create` from the gem root (`test/dummy` has no `bin/`).
+Tests run on PostgreSQL only, never SQLite, minitest only (no RSpec since 3.24.0). `Gemfile.lock` is untracked: run `bundle update` before pushing so the local resolution matches CI's.
 
 ## Rules most tasks need
 
@@ -60,7 +61,7 @@ Tests run on PostgreSQL only, never SQLite. First run: `RAILS_ENV=test bin/rails
 - `params` is `request.parameters`: never use `params.require(...).permit(...)`.
 - `update` and `patch` are the same method.
 - CRUD authorization is **per record**: never `authorize! :action, @model` alone where records are read or written (CanCanCan ignores conditions on a class). `show`/`update`/`destroy` authorize `@record`, the multi actions `authorize_each!`, `index` reads `authorized_scope(:index)` (`docs/agents/request-pipeline.md`).
-- Every runtime dependency needed at class-body evaluation (`pagy`, `jsonapi/serializer`) is `require`d explicitly in `lib/model_driven_api.rb`; add any new runtime dependency's constant to `spec/lib/self_contained_require_spec.rb`.
+- Every runtime dependency needed at class-body evaluation (`pagy`, `jsonapi/serializer`) is `require`d explicitly in `lib/model_driven_api.rb`; add any new runtime dependency's constant to `test/lib/self_contained_require_test.rb`, and the gem to the gemspec (the Dummy app declares only this gem).
 - A model's **API-hidden secrets** (`Api::HiddenSecrets.for(model)`: secret-named columns the model already hides through its default `serializable_hash`, its `json_attrs[:except]` or `write_only_attributes`, e.g. Devise's `encrypted_password`, `LdapServer#admin_password`) are never readable: `ResourceAttributeSet` drops them for v3, `RequestJsonAttrs` for v2 request options, `ransackable_attributes` for Ransack (v2 `q`, v3 `filter`/`sort`). v3 `sort` only takes `ransortable_attributes`. Host Odoo #6313.
 - `Api::ResourceAttributeSet.for(model)` is the single source of truth for `json_attrs[:only/:except/:methods/:include]`: never inline it. Compose `json_attrs` with `ModelDrivenApi.smart_merge`, never plain `merge`.
 - `SerializerFactory` uses `send`, not `public_send`, for `methods:`, and caches serializers per class until restart.

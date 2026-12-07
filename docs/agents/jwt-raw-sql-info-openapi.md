@@ -6,10 +6,10 @@
 
 - Expiry controlled by `SESSION_TIMEOUT_IN_MINUTES` env var (default 31 minutes).
 - Secret from `Rails.application.credentials.secret_key_base` or `SECRET_KEY_BASE` env var.
-- **Key rotation** (3.13.0, Odoo #5836): while `SECRET_KEY_BASE_PREVIOUS_EXPIRES_AT` (ISO 8601) is in the future, `decode` also accepts tokens signed with `SECRET_KEY_BASE_PREVIOUS`; the sliding renewal then re-signs them with the current key. No expiry, or a past one, means the previous key is ignored. Only `JWT::VerificationError` falls back, so an expired token is never revived. Tokens are always signed with the current key. Covered by `spec/requests/api/v2/secret_key_rotation_spec.rb` and `spec/lib/json_web_token_spec.rb`.
-- **Locked users** (3.14.0, Odoo #6051): every way to a JWT asks `User#active_for_authentication?` (thecore_auth_commons >= 3.7.0, a direct gemspec dependency; `super && !locked?`). `AuthenticateUser` raises `AccessDenied` for a locked user exactly as for a wrong password, also when LDAP authenticated them; `AuthorizeApiRequest` treats a still-valid JWT of a locked user as invalid, so the request answers 401 and the `Token` header is not renewed; the OAuth `callback` answers "User not registered". Machine2Machine tokens (thecore-spot-overrides) and ActionCable (thecore_backend_commons) ask the same predicate. Covered by `spec/requests/api/v2/locked_user_spec.rb`.
+- **Key rotation** (3.13.0, Odoo #5836): while `SECRET_KEY_BASE_PREVIOUS_EXPIRES_AT` (ISO 8601) is in the future, `decode` also accepts tokens signed with `SECRET_KEY_BASE_PREVIOUS`; the sliding renewal then re-signs them with the current key. No expiry, or a past one, means the previous key is ignored. Only `JWT::VerificationError` falls back, so an expired token is never revived. Tokens are always signed with the current key. Covered by `test/requests/api/v2/secret_key_rotation_test.rb` and `test/lib/json_web_token_test.rb`.
+- **Locked users** (3.14.0, Odoo #6051): every way to a JWT asks `User#active_for_authentication?` (thecore_auth_commons >= 3.7.0, a direct gemspec dependency; `super && !locked?`). `AuthenticateUser` raises `AccessDenied` for a locked user exactly as for a wrong password, also when LDAP authenticated them; `AuthorizeApiRequest` treats a still-valid JWT of a locked user as invalid, so the request answers 401 and the `Token` header is not renewed; the OAuth `callback` answers "User not registered". Machine2Machine tokens (thecore-spot-overrides) and ActionCable (thecore_backend_commons) ask the same predicate. Covered by `test/requests/api/v2/locked_user_test.rb`.
 - When `ALLOW_MULTISESSIONS=false`, every login invalidates previous tokens via `UsedToken` table. Tokens are stored and checked against `used_tokens` on each decode.
-- **WebSocket** (3.21.1, thecore_backend_commons#12): the engine initializer `register_jwt_decoder` sets `ThecoreBackendCommons.jwt_decoder = ->(token) { JsonWebToken.decode(token) }` (thecore_backend_commons >= 3.17, thecore ADR 0014 kind B), so `ApplicationCable::Connection` refuses and accepts exactly the tokens REST does (`UsedToken` single session, `SECRET_KEY_BASE_PREVIOUS` window). Covered by `spec/channels/application_cable/connection_spec.rb` (the Dummy app's `ApplicationCable` classes are real Action Cable ones).
+- **WebSocket** (3.21.1, thecore_backend_commons#12): the engine initializer `register_jwt_decoder` sets `ThecoreBackendCommons.jwt_decoder = ->(token) { JsonWebToken.decode(token) }` (thecore_backend_commons >= 3.17, thecore ADR 0014 kind B), so `ApplicationCable::Connection` refuses and accepts exactly the tokens REST does (`UsedToken` single session, `SECRET_KEY_BASE_PREVIOUS` window). Covered by `test/channels/application_cable/connection_test.rb` (the Dummy app's `ApplicationCable` classes are real Action Cable ones).
 
 ## Safe SQL executor (`lib/safe_sql_executor.rb`)
 
@@ -22,7 +22,7 @@
 
 5. **The `thecore_raw` role** (3.16.0, Odoo #6093, `lib/raw_sql_grants.rb`): when `RawSqlGrants.protected?`, the executor runs `SET LOCAL ROLE thecore_raw` after the limits (so `temp_file_limit` is still set as the app). It is the barrier the parser cannot be, since SQL hidden in a string (`query_to_xml`) escapes it: a denied table or column, or a revoked function reached that way, is SQLSTATE 42501 → `not_permitted`.
 
-Covered by `spec/requests/api/raw_sql_spec.rb` and `spec/requests/api/raw_sql_grants_spec.rb` (non-transactional: the executor must own its transaction; both apply the grants first, as a deploy does).
+Covered by `test/requests/api/raw_sql_test.rb` and `test/requests/api/raw_sql_grants_test.rb` (non-transactional: the executor must own its transaction; both apply the grants first, as a deploy does).
 
 ## `thecore_raw` role and `rails thecore:db:raw_grants` (`lib/raw_sql_grants.rb`)
 
@@ -41,18 +41,18 @@ When it runs: the migration `ApplyThecoreRawGrants` the first time, then `rails 
 
 `RawSqlGrants.reasons` is `[]` when the protection is full, otherwise any of `role_missing`, `role_not_usable` (the connection cannot `SET ROLE` to it), `set_config_executable`. It is checked on every `raw/sql` call (two catalog lookups), at every `rails server` boot (`RawSqlGrants.report_at_boot` from the engine: a warning when reduced, never an exception), and by `GET /api/v2|v3/info/raw_sql`, authenticated: `{ "protection": "full" | "reduced", "reasons": [...], "enforce": true | false }`. Reduced protection still has the parser, `READ ONLY`, the limits and the rollback; only secrets stay readable.
 
-Covered by `spec/lib/raw_sql_grants_spec.rb` (transactional: the role and grants are rolled back) and `spec/requests/api/raw_sql_grants_spec.rb`.
+Covered by `test/lib/raw_sql_grants_test.rb` (transactional: the role and grants are rolled back) and `test/requests/api/raw_sql_grants_test.rb`.
 
 - **v2**: The query must return a `result` key (typically via `json_agg`). Response wrapped in `{ result: … }`.
 - **v3**: Returns raw rows as a plain JSON array — no `result` key required. A deliberate exception to JSON:API compliance (see ADR 0004).
 
 ## `GET /api/v2|v3/info/version`
 
-Returns `{ version: ModelDrivenApi.app_version }` — the stripped contents of the host app's `version` file in `Rails.root` (the Thecore release convention: CI builds/deploys when it changes, and the production image is `ADD . /app`), or `null` when there is no such file. It used to return a hard-coded `"TODO: Find a Way to Dynamically Obtain It"`, so there was no way to tell which release a server runs. Covered by `spec/requests/api/v3/info_spec.rb`.
+Returns `{ version: ModelDrivenApi.app_version }` — the stripped contents of the host app's `version` file in `Rails.root` (the Thecore release convention: CI builds/deploys when it changes, and the production image is `ADD . /app`), or `null` when there is no such file. It used to return a hard-coded `"TODO: Find a Way to Dynamically Obtain It"`, so there was no way to tell which release a server runs. Covered by `test/requests/api/v3/info_test.rb`.
 
 ## `GET /api/v2|v3/info/settings`
 
-Every `ThecoreSettings::Setting` as `{ ns => { key => raw } }`, authenticated. A Secret setting (`ThecoreSettings::Setting.secret_key?(key)`, thecore_settings >= 3.1.0) keeps its key with `null`: secrets are write-only (host ADR 0046 point 10, host Odoo #6084). Frontends read public values here (e.g. `vapid.public_key`), never a password. Covered by `spec/requests/api/info_settings_spec.rb`.
+Every `ThecoreSettings::Setting` as `{ ns => { key => raw } }`, authenticated. A Secret setting (`ThecoreSettings::Setting.secret_key?(key)`, thecore_settings >= 3.1.0) keeps its key with `null`: secrets are write-only (host ADR 0046 point 10, host Odoo #6084). Frontends read public values here (e.g. `vapid.public_key`), never a password. Covered by `test/requests/api/info_settings_test.rb`.
 
 ## OpenAPI / Swagger self-generation
 

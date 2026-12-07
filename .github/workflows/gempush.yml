@@ -1,146 +1,24 @@
-name: Test and publish
-
-# One workflow, two jobs (Odoo #6088): every push and pull request on release/3 runs the test
-# suite on PostgreSQL 15 (never SQLite); on a push, the gem is tagged and published only if the
-# tests are green ("needs: test"). The JUnit report of a published version is attached to its
-# GitHub release, so it stays downloadable for as long as the release exists.
+# Thin caller of the ATOM CI line (thecore ADR 0011): lint, Dummy app tests, security, SBOM and the
+# licence report at every push / PR and nightly, and on release/3 the gem is published only when
+# every job is green. The licence gate blocks: model_driven_api has no open licence issue.
+name: ATOM CI
 
 on:
   push:
-    branches: [ release/3 ]
   pull_request:
-    branches: [ release/3 ]
+    branches: [release/3]
+  schedule:
+    - cron: "0 4 * * *" # Nightly, 05:00 Europe/Rome in winter (GitHub cron is UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write # the release moment tags and creates the GitHub release
 
 jobs:
-  test:
-    name: Test suite
-    runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:15-bookworm
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-    # test/dummy/config/database.yml reads PGHOST/PGPORT/PGUSER/PGPASSWORD.
-    env:
-      PGHOST: localhost
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      RAILS_ENV: test
-      CI: true
-      JUNIT_REPORT_DIR: ${{ github.workspace }}/tmp/junit
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '3.3'
-          bundler-cache: true # runs 'bundle install' and caches installed gems automatically
-
-      - name: Lint (standard; old offenses frozen in .standard_todo.yml)
-        run: bundle exec standardrb
-
-      - name: Create the test database
-        run: bin/rails db:create
-
-      - name: Run test suite
-        run: bundle exec rspec --format progress --format RspecJunitFormatter --out "$JUNIT_REPORT_DIR/rspec.xml"
-
-      - name: Keep the JUnit report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: junit
-          path: tmp/junit/
-          if-no-files-found: error
-
-  publish:
-    name: Publish + Tag
-    needs: test
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write # push the version tag and create its release
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      # A version that already has its tag was published before: skip the rest without failing.
-      - name: Check if version already exists
-        run: |
-          version=$(grep -oP 'VERSION = "\K[^"]+' lib/*/version.rb)
-          echo "version=$version" >> "$GITHUB_ENV"
-          if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
-            echo "Version $version already exists"
-            echo "version_exists=true" >> "$GITHUB_ENV"
-          else
-            echo "Version $version does not exist"
-            echo "version_exists=false" >> "$GITHUB_ENV"
-          fi
-
-      - uses: ruby/setup-ruby@v1
-        if: env.version_exists == 'false'
-        with:
-          ruby-version: '3.3'
-
-      - name: Get the JUnit report
-        if: env.version_exists == 'false'
-        uses: actions/download-artifact@v4
-        with:
-          name: junit
-          path: junit
-
-      # The gem goes first, the tag after: a failed push leaves no tag behind, so re-running
-      # the workflow retries it (a tag pushed before a failed push would skip it for good).
-      # A push that worked before a failed tag push is not repeated on the rerun: RubyGems
-      # refuses the same version twice, so a version it already has is skipped and the tag and
-      # the release follow (host Odoo #6259).
-      - name: Publish to RubyGems
-        if: env.version_exists == 'false'
-        run: |
-          gem_name=$(basename *.gemspec .gemspec)
-          published=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' \
-            "https://rubygems.org/api/v2/rubygems/$gem_name/versions/$version.json") || true
-          if [ "$published" = "200" ]; then
-            echo "$gem_name $version is already on RubyGems: not pushing it again"
-            exit 0
-          fi
-          mkdir -p $HOME/.gem
-          touch $HOME/.gem/credentials
-          chmod 0600 $HOME/.gem/credentials
-          printf -- "---\n:rubygems_api_key: ${GEM_HOST_API_KEY}\n" > $HOME/.gem/credentials
-          gem build *.gemspec
-          gem push *.gem
-        env:
-          GEM_HOST_API_KEY: ${{secrets.RUBYGEMS_AUTH_TOKEN}}
-
-      - name: Set git tag
-        if: env.version_exists == 'false'
-        run: |
-          git config --local user.email "noreply@alchemic.it"
-          git config --local user.name "AlchemicIT"
-          git tag -a "$version" -m "Version $version"
-          git push origin "refs/tags/$version"
-
-      - name: Create the release with the JUnit report
-        if: env.version_exists == 'false'
-        run: |
-          gem_name=$(basename *.gemspec .gemspec)
-          for f in junit/*.xml; do mv "$f" "junit/$gem_name-$version-$(basename "$f")"; done
-          gh release create "$version" --verify-tag --title "$version" \
-            --notes "Test suite green on PostgreSQL 15 (Ruby 3.3). JUnit report attached." junit/*.xml
-        env:
-          GH_TOKEN: ${{ github.token }}
+  atom-ci:
+    uses: gabrieletassoni/thecore/.github/workflows/atom-ci.yml@atom-ci/v3
+    with:
+      publish-target: rubygems
+      licence-gate: blocking
+    secrets:
+      RUBYGEMS_AUTH_TOKEN: ${{ secrets.RUBYGEMS_AUTH_TOKEN }}
