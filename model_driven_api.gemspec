@@ -25,11 +25,20 @@ Gem::Specification.new do |spec|
 
   spec.files = Dir["{app,config,db,lib}/**/*", "MIT-LICENSE", "Rakefile", "README.md"]
 
+  # The ATOM CI line's Rails line (thecore ADR 0012): the only one this gem is tested on.
+  spec.add_dependency "rails", ">= 8.1", "< 8.2"
+
   # 3.17: ThecoreBackendCommons.jwt_decoder, the WebSocket JWT extension point we register (thecore_backend_commons#12)
   spec.add_dependency "thecore_backend_commons", ">= 3.17", "< 4" # also ThecoreBackendCommons.smart_merge
   # User#active_for_authentication? refuses locked users (3.7.0): the API login, every JWT request
   # and the OAuth callback rely on it (Odoo #6051). Before it, Devise's default lets everyone in.
   spec.add_dependency "thecore_auth_commons", ">= 3.8.0", "< 4" # 3.8.0: write-only secrets, failed-login limit
+  # ThecoreSettings::Setting (info/settings, the VAPID key) and Settings (security headers).
+  spec.add_dependency "thecore_settings", "~> 3.1"
+  # Required in lib/model_driven_api.rb (host models paginate with it, v2 docs name it).
+  spec.add_dependency "kaminari", "~> 1.2"
+  # OpenStruct (the authentication error passed to unauthenticated!): a bundled gem from Ruby 3.5.
+  spec.add_dependency "ostruct"
   # https://github.com/jwt/ruby-jwt
   spec.add_dependency "jwt", "~> 3.0"
 
@@ -55,8 +64,4 @@ Gem::Specification.new do |spec|
   # PostgreSQL's own parser: raw/sql accepts exactly one plain SELECT (host ADR 0048, Odoo #5835).
   # >= 6.2.5 fixes GHSA-6ggm-xmc9-8ffg (heap overflow in normalize, which we never call anyway).
   spec.add_dependency 'pg_query', '>= 6.2.5', '< 7'
-
-  spec.add_development_dependency 'pg', '~> 1.1'
-  spec.add_development_dependency 'rspec-rails', '~> 7.0'
-  spec.add_development_dependency 'factory_bot_rails', '~> 6.4'
 end

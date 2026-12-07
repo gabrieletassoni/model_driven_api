@@ -1,3 +1,20 @@
+## [3.22.0] - 2026-12-07
+
+On the ATOM CI line `atom-ci/v3` (thecore spec #43, model_driven_api#9).
+
+### Changed
+- **Requires Rails 8.1** (`rails >= 8.1, < 8.2` in the gemspec, thecore ADR 0012): Rails 7.2 is no longer supported.
+- The gemspec declares every runtime dependency it uses directly: `thecore_settings` (info/settings, VAPID key, security headers), `kaminari` (required at load), `ostruct`.
+- `MIT-LICENSE` names the copyright holder.
+
+### Removed
+- `config/initializers/knock.rb`, a commented-out Knock setup (dead, thecore ADR 0014 kind D).
+
+### Development
+- CI is a thin caller of the ATOM CI line: rubocop on the shared base (offences of 2026-12-07 frozen in `.rubocop_todo.yml`, blocking from now on; `standard` removed), minitest in the PostgreSQL Dummy app with a SimpleCov floor (`.coverage-floor.yml`), brakeman, bundler-audit, SBOM, licence gate (blocking). Publishing happens on the line, only when every job is green.
+- RSpec replaced by minitest (`test/`, `rake test`): every spec converted one to one; FactoryBot replaced by `test/support/test_records.rb`. The Dummy app declares only this gem; its old `has_rich_text`/`rails_admin` macro stubs are gone (Action Text loads for real).
+- `docs/BEHAVIOUR_INVENTORY.md`: empty Behaviour inventory with the Optional integrations classified (ADR 0014): JWT decoder registration (B), `IntegrationLog` as a host contract (C, Dummy stub, present and absent cases tested), `Authorize<Header>` commands and model DSL (C), thecore_auth_commons' `LdapServer` Ransack guard decided as kind A here (the rule already lives in this gem, tested on a model declaring only `write_only_attributes`).
+
 ## [3.21.1] - 2026-12-06
 
 ### Security
