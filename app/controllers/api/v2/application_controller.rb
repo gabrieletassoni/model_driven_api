@@ -4,14 +4,12 @@ class Api::V2::ApplicationController < ActionController::API
   # Actions will be authorized directly in the action
   include CanCan::ControllerAdditions
   include ::ApiExceptionManagement
+  # Subject sessions (Api::SubjectSession, model_driven_api#11): its before_actions run before
+  # authenticate_request, so they must stay above it.
+  include ::ApiSubjectSessionRequests
 
   attr_accessor :current_user
 
-  # Subject sessions (Api::SubjectSession, model_driven_api#11): what a client sends as the
-  # subject id or as response headers is dropped first; the CORS header goes on before anything
-  # can refuse the request, so refusals carry it too.
-  before_action :drop_client_supplied_session_params, if: :custom_action?
-  before_action :set_subject_cors_headers, if: :subject_facing_action?
   before_action :authenticate_request
   before_action :extract_model
   # Before anything is saved: create, update and custom actions read json_attrs only after
@@ -162,16 +160,7 @@ class Api::V2::ApplicationController < ActionController::API
   # Forces autoloading of the Endpoints::<Model> class so the public_action_registry
   # is populated before authenticate_request checks it.
   def public_custom_action?
-    return false unless custom_action?
-    model_name = params[:ctrl].to_s.classify
-    action_name = params[:action_name].to_s
-    # Ensure the endpoint class is loaded so its public_action declarations are registered.
-    begin
-      "Endpoints::#{model_name}".constantize
-    rescue
-      nil
-    end
-    NonCrudEndpoints.public_action?(model_name, action_name)
+    custom_action? && NonCrudEndpoints.public_action?(endpoint_model_name, params[:action_name].to_s)
   end
 
   ## CUSTOM ACTION
@@ -193,78 +182,14 @@ class Api::V2::ApplicationController < ActionController::API
     [true, body.to_json(json_attrs), status]
   end
 
-  # The response headers an endpoint may set through params[:response_headers] (a subject login
-  # action handing out its session token): Token only, anything else is ignored.
-  ENDPOINT_RESPONSE_HEADERS = %w[Token].freeze
-
-  def apply_endpoint_response_headers
-    headers = params.delete(:response_headers)
-    return unless headers.is_a?(Hash)
-
-    headers.slice(*ENDPOINT_RESPONSE_HEADERS).each { |name, value| response.set_header(name, value) }
-  end
-
-  def drop_client_supplied_session_params
-    params.delete(:response_headers)
-    params.delete(Api::SubjectSession.id_param)
-  end
-
+  # The model name of the custom action's endpoint (Endpoints::<name>), once per request. Loads
+  # the endpoint class first, so its public/subject action declarations are registered before the
+  # before_action chain checks them, even on the first request. safe_constantize answers nil only
+  # when Endpoints::<name> does not exist; an error inside the endpoint file still raises. It never
+  # falls back to a top-level constant (Endpoints::String is nil), so only an existing Endpoints::*
+  # class can be loaded from the path segment.
   def endpoint_model_name
-    model_name = params[:ctrl].to_s.classify
-    # Loads the endpoint so its action declarations are registered (see public_custom_action?).
-    begin
-      "Endpoints::#{model_name}".constantize
-    rescue
-      nil
-    end
-    model_name
-  end
-
-  def subject_custom_action?
-    custom_action? && NonCrudEndpoints.subject_action?(endpoint_model_name, params[:action_name].to_s)
-  end
-
-  def subject_facing_action?
-    return false unless custom_action?
-
-    model_name = endpoint_model_name
-    action = params[:action_name].to_s
-    NonCrudEndpoints.subject_action?(model_name, action) || NonCrudEndpoints.subject_login_action?(model_name, action)
-  end
-
-  def set_subject_cors_headers
-    response.set_header("Access-Control-Allow-Headers", Api::SubjectSession.cors_allow_headers)
-  end
-
-  # A subject action runs only with a valid subject session token: 401 otherwise.
-  def authenticate_subject
-    subject = Api::SubjectSession.subject(bearer_token)
-    return unauthenticated!(OpenStruct.new(message: "Invalid or Expired token")) unless subject
-
-    start_subject_request(subject)
-  end
-
-  def start_subject_request(subject)
-    params[Api::SubjectSession.id_param] = subject.id
-    response.set_header("Token", Api::SubjectSession.issue(subject))
-  end
-
-  # The info endpoints in Api::SubjectSession.info_actions (info/ntp) also answer a subject
-  # session; without a valid subject token they authenticate the User as before.
-  def authenticated_subject_on_info_action?
-    return false unless controller_name == "info" && Api::SubjectSession.info_actions.include?(action_name)
-
-    subject = Api::SubjectSession.subject(bearer_token)
-    return false unless subject
-
-    start_subject_request(subject)
-    true
-  end
-
-  def bearer_token
-    pattern = /^Bearer /
-    header = request.headers["Authorization"]
-    header.gsub(pattern, "") if header&.match(pattern)
+    @endpoint_model_name ||= params[:ctrl].to_s.classify.tap { |name| "Endpoints::#{name}".safe_constantize }
   end
 
   def class_exists?(class_name)

@@ -13,13 +13,11 @@ class NonCrudEndpoints
   self.public_action_registry = {}
 
   def self.public_action(action_name)
-    public_action_registry[name] ||= []
-    public_action_registry[name] << action_name.to_sym
+    register(public_action_registry, action_name)
   end
 
   def self.public_action?(model_name, action_name)
-    registry = public_action_registry["Endpoints::#{model_name}"] || []
-    registry.include?(action_name.to_sym)
+    registered?(public_action_registry, model_name, action_name)
   end
 
   # Actions of a non-User API subject (Api::SubjectSession, model_driven_api#11), by endpoint
@@ -37,20 +35,25 @@ class NonCrudEndpoints
 
   def self.subject_action(action_name)
     public_action action_name
-    (subject_action_registry[name] ||= []) << action_name.to_sym
+    register(subject_action_registry, action_name)
   end
 
   def self.subject_login_action(action_name)
     public_action action_name
-    (subject_login_action_registry[name] ||= []) << action_name.to_sym
+    register(subject_login_action_registry, action_name)
   end
 
   def self.subject_action?(model_name, action_name)
-    (subject_action_registry["Endpoints::#{model_name}"] || []).include?(action_name.to_sym)
+    registered?(subject_action_registry, model_name, action_name)
   end
 
   def self.subject_login_action?(model_name, action_name)
-    (subject_login_action_registry["Endpoints::#{model_name}"] || []).include?(action_name.to_sym)
+    registered?(subject_login_action_registry, model_name, action_name)
+  end
+
+  # A subject action or a subject login action: both carry Access-Control-Allow-Headers.
+  def self.subject_facing_action?(model_name, action_name)
+    subject_action?(model_name, action_name) || subject_login_action?(model_name, action_name)
   end
 
   # Undoes subject_action, subject_login_action and public_action for +action_name+ of this
@@ -60,6 +63,17 @@ class NonCrudEndpoints
       registry[name]&.delete(action_name.to_sym)
     end
   end
+
+  # Adds +action_name+ to this endpoint's entry in +registry+.
+  def self.register(registry, action_name)
+    (registry[name] ||= []) << action_name.to_sym
+  end
+
+  # Whether Endpoints::<model_name> registered +action_name+ in +registry+.
+  def self.registered?(registry, model_name, action_name)
+    (registry["Endpoints::#{model_name}"] || []).include?(action_name.to_sym)
+  end
+  private_class_method :register, :registered?
 
   # Add a validation method which will be inherited by all the instances, and automatically run before any method call
   def initialize(m, params)
@@ -79,13 +93,9 @@ class NonCrudEndpoints
     @result = send(m, params)
   end
 
+  # Placeholder for checking +params+ against the action's OpenAPI @definition: it validates
+  # nothing yet, so every request reaches the action (as it always did).
   def validate_request(params)
-    # If there is no definition, return
-    nil if @definition.blank?
-
-    # Raise a ValidationError if the request does not match the definition of the verbs expected in the @definition hash
-    # raise EndpointValidationError, "The verb \"#{params[:request_verb].presence || "No Verb Provided"}\" is not present in #{@definition.keys.join(", ")}." if @definition.keys.exclude? params[:request_verb]
-    # Assuming @definition follows the openapi schema, we can check the request body and query parameters are correct
   end
 
   # The OpenAPI description of an action, called in the class body (`self.desc ...`): public, as

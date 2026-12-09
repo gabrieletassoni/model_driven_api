@@ -16,5 +16,6 @@ Configured in the GitHub repository settings, not in files:
   apps' pipelines, whose `Gemfile.lock` resolves every ATOM.
 - Findings never block a release: GitHub notifies the owner. When one needs work, open a GitHub
   issue (see the Agent skills section of `CLAUDE.md`).
-- `config/brakeman.ignore` (for a local `brakeman` run) records the High `UnsafeReflection` in
-  `public_custom_action?` as a false positive (see `docs/agents/custom-actions.md`). Each entry's `note` says why.
+- `config/brakeman.ignore` (for a local `brakeman` run) records false positives, each with a `note`
+  saying why. It is empty since 3.22.1: the endpoint lookup uses `safe_constantize`, which Brakeman
+  does not flag (see `docs/agents/custom-actions.md`).
