@@ -26,6 +26,18 @@ _Avoid_: custom endpoint, action, hook
 A base class (`< NonCrudEndpoints`) for grouping Custom Actions per Resource in `app/models/endpoints/`. One subclass per Resource, placed in the host app.
 _Avoid_: endpoint class, action class
 
+**API subject**:
+A party that is not a `User` (an Employee, a customer, a supplier) with its own API session (`Api::SubjectSession`, ADR 0007). The host configures which records are subjects. It reaches only Subject actions, Subject login actions and the info endpoints listed in `Api::SubjectSession.info_actions`; never CRUD, never CanCanCan.
+_Avoid_: guest user, external user
+
+**Subject action**:
+A Custom Action of a `NonCrudEndpoints` subclass declared with `subject_action`: it runs only with a valid subject session token, receives the subject id in `params[Api::SubjectSession.id_param]` and renews the token in the `Token` header.
+_Avoid_: employee action (the host's name for it), public action
+
+**Subject login action**:
+A public Custom Action declared with `subject_login_action` that starts a subject session (e.g. an OTP exchange), handing the token out through `params[:response_headers]`.
+_Avoid_: login endpoint
+
 ### API versioning
 
 **API v2**:

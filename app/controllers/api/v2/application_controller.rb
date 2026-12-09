@@ -7,6 +7,11 @@ class Api::V2::ApplicationController < ActionController::API
 
   attr_accessor :current_user
 
+  # Subject sessions (Api::SubjectSession, model_driven_api#11): what a client sends as the
+  # subject id or as response headers is dropped first; the CORS header goes on before anything
+  # can refuse the request, so refusals carry it too.
+  before_action :drop_client_supplied_session_params, if: :custom_action?
+  before_action :set_subject_cors_headers, if: :subject_facing_action?
   before_action :authenticate_request
   before_action :extract_model
   # Before anything is saved: create, update and custom actions read json_attrs only after
@@ -184,7 +189,76 @@ class Api::V2::ApplicationController < ActionController::API
   def check_for_custom_action
     dispatched, body, status = Api::CustomActionDispatcher.call(@model, params, request)
     return false unless dispatched
+    apply_endpoint_response_headers
     [true, body.to_json(json_attrs), status]
+  end
+
+  # The response headers an endpoint may set through params[:response_headers] (a subject login
+  # action handing out its session token): Token only, anything else is ignored.
+  ENDPOINT_RESPONSE_HEADERS = %w[Token].freeze
+
+  def apply_endpoint_response_headers
+    headers = params.delete(:response_headers)
+    return unless headers.is_a?(Hash)
+
+    headers.slice(*ENDPOINT_RESPONSE_HEADERS).each { |name, value| response.set_header(name, value) }
+  end
+
+  def drop_client_supplied_session_params
+    params.delete(:response_headers)
+    params.delete(Api::SubjectSession.id_param)
+  end
+
+  def endpoint_model_name
+    model_name = params[:ctrl].to_s.classify
+    # Loads the endpoint so its action declarations are registered (see public_custom_action?).
+    begin
+      "Endpoints::#{model_name}".constantize
+    rescue
+      nil
+    end
+    model_name
+  end
+
+  def subject_custom_action?
+    custom_action? && NonCrudEndpoints.subject_action?(endpoint_model_name, params[:action_name].to_s)
+  end
+
+  def subject_facing_action?
+    return false unless custom_action?
+
+    model_name = endpoint_model_name
+    action = params[:action_name].to_s
+    NonCrudEndpoints.subject_action?(model_name, action) || NonCrudEndpoints.subject_login_action?(model_name, action)
+  end
+
+  def set_subject_cors_headers
+    response.set_header("Access-Control-Allow-Headers", Api::SubjectSession.cors_allow_headers)
+  end
+
+  # A subject action runs only with a valid subject session token: 401 otherwise.
+  def authenticate_subject
+    subject = Api::SubjectSession.subject(bearer_token)
+    return unauthenticated!(OpenStruct.new(message: "Invalid or Expired token")) unless subject
+
+    start_subject_request(subject)
+  end
+
+  def start_subject_request(subject)
+    params[Api::SubjectSession.id_param] = subject.id
+    response.set_header("Token", Api::SubjectSession.issue(subject))
+  end
+
+  # The info endpoints in Api::SubjectSession.info_actions (info/ntp) also answer a subject
+  # session; without a valid subject token they authenticate the User as before.
+  def authenticated_subject_on_info_action?
+    return false unless controller_name == "info" && Api::SubjectSession.info_actions.include?(action_name)
+
+    subject = Api::SubjectSession.subject(bearer_token)
+    return false unless subject
+
+    start_subject_request(subject)
+    true
   end
 
   def bearer_token
@@ -201,8 +275,10 @@ class Api::V2::ApplicationController < ActionController::API
   end
 
   def authenticate_request
+    return authenticate_subject if subject_custom_action?
     # Skip auth for public NonCrudEndpoints actions (e.g. vapid_public_key).
     return if public_custom_action?
+    return if authenticated_subject_on_info_action?
 
     @current_user = nil
     Settings.ns(:security).allowed_authorization_headers.split(",").each do |header|

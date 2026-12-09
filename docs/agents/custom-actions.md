@@ -41,6 +41,39 @@ end
 ```
 `ApplicationController#authenticate_request` checks `NonCrudEndpoints.public_action?(model, action)` and skips token validation for registered public actions. The `Endpoints::<Model>` class is force-loaded (via `constantize`) in `public_custom_action?` before the check so declarations are visible even on first request. That runs before authentication on a path segment; it is safe because ActiveSupport's `constantize` never falls back to a top-level constant, so `Endpoints::String` is a `NameError`. `config/brakeman.ignore` records Brakeman's High `UnsafeReflection` there as a false positive for this reason. CanCan authorization is also skipped for public actions. `params[:current_user_id]` is nil for these calls — do not call `User.find(params[:current_user_id])` in a public action.
 
+## Subject actions — sessions for non-User API subjects (ADR 0007, model_driven_api#11)
+
+A host (or an ATOM above this one) that lets a non-User party call some actions configures the subject once, e.g. in an initializer:
+
+```ruby
+Api::SubjectSession.finder = ->(id) { Employee.find_by(id: id) }   # required: off while nil
+Api::SubjectSession.id_param = :current_employee_id                 # default :current_subject_id
+Api::SubjectSession.key_purpose = "myapp employee session token"     # derives the signing key
+# Api::SubjectSession.info_actions (default %w[ntp]), .cors_allow_headers ("Authorization, Content-Type")
+```
+
+and declares the actions on its endpoints:
+
+```ruby
+class Endpoints::Employee < NonCrudEndpoints
+  subject_login_action :verify_otp   # public, starts the session
+  subject_action :packages           # needs the subject token
+
+  def verify_otp(params)
+    employee = ... # the host's check
+    params[:response_headers] = { "Token" => Api::SubjectSession.issue(employee) }
+    [{ id: employee.id }, 200]
+  end
+
+  def packages(params)
+    employee = ::Employee.find(params[:current_employee_id])  # scope rows yourself: no CanCan
+    ...
+  end
+end
+```
+
+`Api::V2::ApplicationController` (v3 too) then: answers 401 to a subject action without a valid subject token (a User's JWT included); sets the subject id param, dropping the client's value; renews the token in `Token`; puts `Access-Control-Allow-Headers` on every answer of a subject or subject login action, set before authentication so refusals carry it. `params[:response_headers]` set by any custom action is applied after it runs, `Token` only; a client-sent `response_headers` is dropped first. `info/ntp` (the `info_actions`) also answers a valid subject token, renewing it; otherwise it authenticates the User as before. A subject token never authenticates as a User anywhere. Tests declaring a probe action undo it with `Endpoints::X.forget_subject_action :name`.
+
 ## PushSubscriber custom endpoints (`app/models/endpoints/push_subscriber.rb`)
 
 | Endpoint | Description |
