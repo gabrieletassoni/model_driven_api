@@ -1,3 +1,11 @@
+## [3.22.0] - 2026-12-09
+
+### Added
+- **Sessions for non-User API subjects** (model_driven_api#11, ADR 0007): a host lets a party that is not a `User` (an Employee, a customer, a supplier) call a few custom actions. `Api::SubjectSession` (configured by the host: `finder`, `id_param`, `key_purpose`, `info_actions`, `cors_allow_headers`) issues a JWT signed with a key derived for subject sessions alone, so it never authenticates as a User and a User's JWT never opens a subject's session. `NonCrudEndpoints.subject_action` answers 401 without a valid subject token, passes the subject id from the token only (a client value is dropped) and renews the token in `Token`; `subject_login_action` declares the public actions that start a session. An endpoint may set the `Token` response header through `params[:response_headers]` (nothing else; a client-sent value is dropped). Subject-facing answers carry `Access-Control-Allow-Headers`, refusals included; `info/ntp` also answers a subject session. Nothing changes for hosts that configure no subject.
+
+### Development
+- `lib/model_driven_api.rb` and `lib/non_crud_endpoints.rb` are linted (out of `.standard_todo.yml`).
+
 ## [3.21.1] - 2026-12-06
 
 ### Security
