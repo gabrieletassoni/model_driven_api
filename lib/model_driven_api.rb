@@ -1,13 +1,13 @@
-require 'endpoint_validation_error'
-require 'non_crud_endpoints'
+require "endpoint_validation_error"
+require "non_crud_endpoints"
 # Its own runtime dependency (User#active_for_authentication?, check_user, Ldap::Authenticator):
 # required here rather than trusted to come through thecore_backend_commons.
-require 'thecore_auth_commons'
-require 'thecore_backend_commons'
-require 'rack/cors'
-require 'ransack'
-require 'jwt'
-require 'json_web_token'
+require "thecore_auth_commons"
+require "thecore_backend_commons"
+require "rack/cors"
+require "ransack"
+require "jwt"
+require "json_web_token"
 require "kaminari"
 require "pagy"
 # jsonapi-serializer backs every /api/v3 response (Api::V3::SerializerFactory). A host gets it
@@ -17,9 +17,9 @@ require "jsonapi/serializer"
 # require "multi_json"
 require "simple_command"
 
-require 'concerns/api_exception_management'
+require "concerns/api_exception_management"
 
-require 'deep_merge/rails_compat'
+require "deep_merge/rails_compat"
 
 require "model_driven_api/engine"
 require "model_driven_api/current"
@@ -31,6 +31,7 @@ require "api/resource_attribute_set"
 require "api/v2/request_json_attrs"
 require "api/model_resolver"
 require "api/custom_action_dispatcher"
+require "api/subject_session"
 require "api/open_api/base"
 require "api/open_api/v2"
 require "api/open_api/v3"

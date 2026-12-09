@@ -12,7 +12,7 @@ app/controllers/api/v3/  JSON:API layer on v2: application, authentication, info
 app/models/endpoints/    push_subscriber.rb (custom endpoints)
 lib/model_driven_api.rb  gem entrypoint (explicit requires: pagy, jsonapi/serializer)
 lib/model_driven_api/    engine.rb, version.rb, current.rb (per-request state)
-lib/api/                 model_resolver, custom_action_dispatcher, resource_attribute_set, hidden_secrets, v2/request_json_attrs,
+lib/api/                 model_resolver, custom_action_dispatcher, subject_session, resource_attribute_set, hidden_secrets, v2/request_json_attrs,
                          open_api/{base,v2,v3}, v3/serializer_factory
 lib/                     json_web_token.rb, safe_sql_executor.rb, non_crud_endpoints.rb, concerns/
 config/initializers/     after_initialize_for_model_driven_api.rb, default_json_attrs_registration.rb, request_json_attrs.rb
@@ -26,7 +26,7 @@ docs/adr/  docs/agents/  GLOSSARY.md  AGENTS.md (orientation map)
 | --- | --- |
 | Entry point, v2/v3 controllers and request flow, Ransack search, routes | `docs/agents/request-pipeline.md` |
 | `json_attrs`, `SerializerFactory`, host-model concerns, default `json_attrs` | `docs/agents/serialization.md` |
-| Custom actions (`?do=`, `NonCrudEndpoints`, `public_action`), PushSubscriber endpoints | `docs/agents/custom-actions.md` |
+| Custom actions (`?do=`, `NonCrudEndpoints`, `public_action`, subject actions and subject sessions), PushSubscriber endpoints | `docs/agents/custom-actions.md` |
 | JWT and key rotation, raw SQL, `info/version`, `info/settings`, OpenAPI generation | `docs/agents/jwt-raw-sql-info-openapi.md` |
 | Key invariants and gotchas (full text of the rules below) | `docs/agents/invariants-and-gotchas.md` |
 | Dummy app, schema, spec helpers | `docs/agents/testing.md` |
@@ -67,6 +67,7 @@ Tests run on PostgreSQL only, never SQLite. First run: `RAILS_ENV=test bin/rails
 - OpenAPI paths live in `Api::OpenApi::V2/V3`, not in the info controllers.
 - `extract_model` never instantiates the class named by the request path.
 - Public custom actions (`public_action`) skip JWT and CanCan; `params[:current_user_id]` is nil there.
+- Subject sessions (ADR 0007, `docs/agents/custom-actions.md`): a non-User subject's token (`Api::SubjectSession`) is signed with its own derived key and must never authenticate as a User, nor a User's JWT as a subject; subject actions take the subject id only from the token (client value dropped); endpoints may set only the `Token` response header.
 - Custom-action and v3 raw SQL responses are plain JSON, never JSON:API envelopes.
 - User SQL (`raw/sql`) goes only through `SafeSqlExecutor`: never `connection.execute` it, never return PostgreSQL's message (host ADR 0048); it runs as the `thecore_raw` role, whose grants `rails thecore:db:raw_grants` rebuilds after every `thecore:db:seed`. Sole exception: the opt-in `RAW_SQL_ENFORCE=false` fallback, which reruns a rejected query the old way.
 - `info/settings` never returns a Secret setting's value (`null`, `ThecoreSettings::Setting.secret_key?`): never add an endpoint that returns `raw` of a secret.

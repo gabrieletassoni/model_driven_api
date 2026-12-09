@@ -42,6 +42,7 @@ lib/
     resource_attribute_set.rb     # Struct: resolves json_attrs[:only/:except/:methods/:include] once
     model_resolver.rb             # resolves @model from params; raises ModelResolver::NotFound
     custom_action_dispatcher.rb   # dispatches ?do= and /custom_action/ requests (IoT workaround removed)
+    subject_session.rb            # sessions for non-User API subjects (ADR 0007)
     open_api/
       base.rb                     # shared type helpers: compute_type, create_properties_from_model
       v2.rb                       # generates v2 OpenAPI paths (extract from InfoController)
@@ -65,6 +66,7 @@ docs/
     0002-serializer-factory.md    # lazy serializer generation
     0003-jsonapi-query-params.md  # filter/sort/page over Ransack predicates
     0004-v3-raw-sql-returns-plain-json.md  # plain JSON exception for SQL endpoint
+    0007-sessions-for-non-user-subjects.md # subject sessions, subject actions
   prd-api-v3.md                   # full PRD for v3
 ```
 
@@ -113,6 +115,7 @@ Request
 | Override JSON:API attributes (v3) | Same `json_attrs[:only]` — `SerializerFactory` reads it at first request and caches the serializer class |
 | Add a custom action (simple) | Class method `def self.custom_action_foo(params)` on the model — works in v2 and v3 (plain JSON response in both) |
 | Add a custom action (with OpenAPI docs) | Subclass `NonCrudEndpoints` as `Endpoints::MyModel` — works in v2 and v3 |
+| Let a non-User party call some actions | Configure `Api::SubjectSession` and declare `subject_action` / `subject_login_action` (ADR 0007, `docs/agents/custom-actions.md`) |
 | Add a new auth header type | Implement a `simple_command` class named `Authorize<HeaderName>`, register its name in `Settings.ns(:security).allowed_authorization_headers` |
 | Restrict/expand CORS | `config/initializers/cors_api_thecore.rb` |
 
