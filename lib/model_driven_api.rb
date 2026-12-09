@@ -18,6 +18,7 @@ require "jsonapi/serializer"
 require "simple_command"
 
 require "concerns/api_exception_management"
+require "concerns/api_subject_session_requests"
 
 require "deep_merge/rails_compat"
 

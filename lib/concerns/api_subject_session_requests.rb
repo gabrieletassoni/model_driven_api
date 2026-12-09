@@ -1,0 +1,78 @@
+# The controller side of subject sessions (Api::SubjectSession, model_driven_api#11, ADR 0007),
+# included by Api::V2::ApplicationController (and so by v3): what a client sends as the subject id
+# or as response headers is dropped first; the CORS header goes on before anything can refuse the
+# request, so refusals carry it too; a subject action runs only with a valid subject token, which
+# every answer renews in the Token header.
+#
+# Relies on the including controller's custom_action? and endpoint_model_name; the controller's
+# authenticate_request calls authenticate_subject and authenticated_subject_on_info_action?.
+module ApiSubjectSessionRequests
+  extend ActiveSupport::Concern
+
+  # The response headers an endpoint may set through params[:response_headers] (a subject login
+  # action handing out its session token): Token only, anything else is ignored.
+  ENDPOINT_RESPONSE_HEADERS = %w[Token].freeze
+
+  included do
+    # Declared on inclusion, so they run before the controller's own authenticate_request.
+    before_action :drop_client_supplied_session_params, if: :custom_action?
+    before_action :set_subject_cors_headers, if: :subject_facing_action?
+  end
+
+  private
+
+  def apply_endpoint_response_headers
+    headers = params.delete(:response_headers)
+    return unless headers.is_a?(Hash)
+
+    headers.slice(*ENDPOINT_RESPONSE_HEADERS).each { |name, value| response.set_header(name, value) }
+  end
+
+  def drop_client_supplied_session_params
+    params.delete(:response_headers)
+    params.delete(Api::SubjectSession.id_param)
+  end
+
+  def subject_custom_action?
+    custom_action? && NonCrudEndpoints.subject_action?(endpoint_model_name, params[:action_name].to_s)
+  end
+
+  def subject_facing_action?
+    custom_action? && NonCrudEndpoints.subject_facing_action?(endpoint_model_name, params[:action_name].to_s)
+  end
+
+  def set_subject_cors_headers
+    response.set_header("Access-Control-Allow-Headers", Api::SubjectSession.cors_allow_headers)
+  end
+
+  # A subject action runs only with a valid subject session token: 401 otherwise.
+  def authenticate_subject
+    subject = Api::SubjectSession.subject(bearer_token)
+    return unauthenticated!(OpenStruct.new(message: "Invalid or Expired token")) unless subject
+
+    start_subject_request(subject)
+  end
+
+  def start_subject_request(subject)
+    params[Api::SubjectSession.id_param] = subject.id
+    response.set_header("Token", Api::SubjectSession.issue(subject))
+  end
+
+  # The info endpoints in Api::SubjectSession.info_actions (info/ntp) also answer a subject
+  # session; without a valid subject token they authenticate the User as before.
+  def authenticated_subject_on_info_action?
+    return false unless controller_name == "info" && Api::SubjectSession.info_actions.include?(action_name)
+
+    subject = Api::SubjectSession.subject(bearer_token)
+    return false unless subject
+
+    start_subject_request(subject)
+    true
+  end
+
+  def bearer_token
+    pattern = /^Bearer /
+    header = request.headers["Authorization"]
+    header.gsub(pattern, "") if header&.match(pattern)
+  end
+end

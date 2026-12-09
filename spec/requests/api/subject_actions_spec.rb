@@ -162,4 +162,11 @@ RSpec.describe "API subject actions", type: :request do
     get probe_path, headers: bearer(token)
     expect(response).to have_http_status(:unauthorized)
   end
+
+  it "treats a custom action of a model without an Endpoints class as neither public nor subject-facing" do
+    get "/api/v2/users/custom_action/whoami", headers: bearer(Api::SubjectSession.issue(subject_role))
+
+    expect(response).to have_http_status(:unauthorized)
+    expect(response.headers["Access-Control-Allow-Headers"]).to be_nil
+  end
 end
