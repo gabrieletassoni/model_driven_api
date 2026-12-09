@@ -1,3 +1,12 @@
+## [3.22.1] - 2026-12-09
+
+### Changed
+- **Subject sessions, one home** (model_driven_api#11, review of host Odoo #6901; behaviour unchanged): the subject-session before_actions and controller methods live in the `ApiSubjectSessionRequests` concern (`lib/concerns/api_subject_session_requests.rb`), included by `Api::V2::ApplicationController` (so v3 too) above `authenticate_request`. The public, subject and subject login registries share one private `register`/`registered?` pair; `NonCrudEndpoints.subject_facing_action?` answers "subject action or subject login action".
+- `endpoint_model_name` is computed once per request and loads `Endpoints::<Model>` with `safe_constantize` instead of a bare `rescue`: a missing endpoint class is still nil, but an error raised inside an existing endpoint file is no longer swallowed. `public_custom_action?` reuses it. Brakeman does not flag `safe_constantize`, so `config/brakeman.ignore` is empty.
+
+### Fixed
+- `NonCrudEndpoints#validate_request` loses the dead `nil if @definition.blank?` left by the lint autofix (it was a `return` followed only by comments: the method validated nothing before and still does not).
+
 ## [3.22.0] - 2026-12-09
 
 ### Added
