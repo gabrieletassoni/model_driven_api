@@ -21,8 +21,7 @@ module Api
 
       if model.respond_to?("custom_action_#{custom_action}")
         body, status = model.send("custom_action_#{custom_action}", params)
-      elsif ("Endpoints::#{model}".constantize rescue false) &&
-            "Endpoints::#{model}".constantize.instance_methods.include?(custom_action.to_sym)
+      elsif endpoint_action?(model, custom_action)
         body, status = "Endpoints::#{model}".constantize.new(custom_action, params).result
       else
         raise NoMethodError
@@ -30,6 +29,20 @@ module Api
 
       [true, body, status]
     end
+
+    # Whether +model+ serves the custom action +name+, by the same rule #call dispatches with:
+    # a custom_action_<name> class method, or the instance method of an Endpoints::<model> class.
+    def self.action?(model, name)
+      return false if model.nil? || name.blank?
+
+      model.respond_to?("custom_action_#{name}") || endpoint_action?(model, name)
+    end
+
+    def self.endpoint_action?(model, name)
+      endpoint = "Endpoints::#{model}".safe_constantize
+      endpoint.is_a?(Class) && endpoint.instance_methods.include?(name.to_sym)
+    end
+    private_class_method :endpoint_action?
 
     def self.extract_bearer(request)
       pattern = /^Bearer /

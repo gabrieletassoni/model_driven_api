@@ -88,14 +88,42 @@ RSpec.describe "API subject actions", type: :request do
     end
   end
 
-  it "never authenticates a subject token as a User" do
+  it "never authenticates a subject token as a User: 403 on what exists for Users, renewing nothing" do
     token = Api::SubjectSession.issue(subject_role)
 
-    ["/api/v2/roles", "/api/v2/info/heartbeat", "/api/v2/roles/custom_action/user_only"].each do |path|
+    ["/api/v2/roles", "/api/v2/info/heartbeat", "/api/v2/roles/custom_action/user_only",
+      "/api/v3/roles", "/api/v3/roles/custom_action/user_only"].each do |path|
       get path, headers: bearer(token)
-      expect(response).to have_http_status(:unauthorized), "expected 401 on #{path}"
+      expect(response).to have_http_status(:forbidden), "expected 403 on #{path}"
+      expect(response.headers["Token"]).to be_nil
+      expect(response.headers["WWW-Authenticate"]).to be_nil
+    end
+  end
+
+  # A valid subject session must not look expired to its client (model_driven_api#12): a path that
+  # serves nothing answers 404, so a frontend can tell it from a session to renew.
+  it "answers 404 to a valid subject session on a path that serves nothing" do
+    token = Api::SubjectSession.issue(subject_role)
+
+    ["/api/v2/roles/custom_action/no_such_action", "/api/v2/no_such_models/custom_action/whoami",
+      "/api/v2/no_such_models", "/api/v3/roles/custom_action/no_such_action",
+      "/api/v3/no_such_models/custom_action/whoami"].each do |path|
+      get path, headers: bearer(token)
+      expect(response).to have_http_status(:not_found), "expected 404 on #{path}"
       expect(response.headers["Token"]).to be_nil
     end
+  end
+
+  it "still answers 401 to an expired or forged subject token on a path that serves nothing" do
+    token = Api::SubjectSession.issue(subject_role)
+
+    travel(Api::SubjectSession.timeout + 1.minute) do
+      get "/api/v2/roles/custom_action/no_such_action", headers: bearer(token)
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    get "/api/v2/roles/custom_action/no_such_action", headers: bearer("forged")
+    expect(response).to have_http_status(:unauthorized)
   end
 
   it "lets an endpoint set only the Token response header, never the client" do
@@ -151,7 +179,7 @@ RSpec.describe "API subject actions", type: :request do
 
     it "does not open the other info endpoints to a subject" do
       get "/api/v2/info/heartbeat", headers: bearer(Api::SubjectSession.issue(subject_role))
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to have_http_status(:forbidden)
     end
   end
 
@@ -166,7 +194,7 @@ RSpec.describe "API subject actions", type: :request do
   it "treats a custom action of a model without an Endpoints class as neither public nor subject-facing" do
     get "/api/v2/users/custom_action/whoami", headers: bearer(Api::SubjectSession.issue(subject_role))
 
-    expect(response).to have_http_status(:unauthorized)
+    expect(response).to have_http_status(:not_found)
     expect(response.headers["Access-Control-Allow-Headers"]).to be_nil
   end
 end
