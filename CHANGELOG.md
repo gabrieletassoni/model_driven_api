@@ -1,3 +1,9 @@
+## [3.23.0] - 2026-12-10
+
+### Changed
+- **A valid subject session is never answered 401** (model_driven_api#12, ADR 0007): a subject frontend reads 401 as an expired session and logs out, so one call to an action that does not exist yet ended a live session. Now, once the User authentication has refused a request that carries a valid subject token, the answer is 403 where the path serves Users (routed info endpoint, dispatchable custom action, concrete model CRUD) and 404 where it serves nothing; the token is not renewed. A missing, expired or forged token still gets 401, and User requests are unchanged.
+- `Api::CustomActionDispatcher.action?(model, name)`: the dispatcher's own rule for "does this custom action exist" (`custom_action_<name>` class method or `Endpoints::<Model>` instance method), shared with the refusal above.
+
 ## [3.22.1] - 2026-12-09
 
 ### Changed
