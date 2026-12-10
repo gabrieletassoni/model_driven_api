@@ -1,5 +1,6 @@
 # Coverage floor (percent) of the ATOM CI line's test job: CI fails below it. Set at the coverage
-# measured when model_driven_api joined the line (model_driven_api#9, 2026-12-07: line 93.48,
-# branch 73.9 locally); raise it by hand after each Behaviour inventory seam lands, never lower it.
-line: 93.0
-branch: 73.5
+# CI measured when model_driven_api joined the line (model_driven_api#9, run 48651909730 on
+# 2026-12-10: line 94.31, branch 75.94); raise it by hand after each Behaviour inventory seam lands,
+# never lower it.
+line: 94.0
+branch: 75.5
