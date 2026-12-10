@@ -30,6 +30,11 @@ data. Built first in a host app (Bancolini MyDeli, spec Odoo 6645, host ADR 0001
 - **Info endpoints**: those in `Api::SubjectSession.info_actions` (default `ntp`, the server clock
   a frontend needs) accept a subject token besides a User's, renewing it; without a valid subject
   token they authenticate the User as before. Every other info endpoint stays User-only.
+- **Refusals of a valid session** (model_driven_api#12): a valid subject token on any other path is
+  never answered 401, which its client would read as an expired session. Once the User
+  authentication has refused the request, it gets 403 where the path serves Users (a routed info
+  endpoint, a custom action the dispatcher can dispatch, a concrete model's CRUD) and 404 where it
+  serves nothing. The token is not renewed. A missing, expired or forged token still gets 401.
 
 ## Considered options
 

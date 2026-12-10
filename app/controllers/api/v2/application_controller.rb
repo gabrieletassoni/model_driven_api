@@ -214,7 +214,10 @@ class Api::V2::ApplicationController < ActionController::API
     Rails.logger.debug("Checking for authorization with AuthorizeApiRequest if current_user not already present -> current_user: #{@current_user}")
 
     check_authorization AuthorizeApiRequest.call(request) unless @current_user
-    return unauthenticated!(OpenStruct.new({message: @auth_errors})) unless @current_user
+    unless @current_user
+      return if refused_subject_session?
+      return unauthenticated!(OpenStruct.new({message: @auth_errors}))
+    end
 
     current_user = @current_user
     params[:current_user_id] = @current_user.id

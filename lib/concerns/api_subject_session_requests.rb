@@ -70,6 +70,37 @@ module ApiSubjectSessionRequests
     true
   end
 
+  # A request the User authentication refused may still carry a valid subject session token: the
+  # session is fine, the path just isn't open to it (model_driven_api#12). Answering 401 would make
+  # its client drop a live session, so it gets 403 where the path serves Users and 404 where it
+  # serves nothing. The token is not renewed. Returns true when it answered.
+  def refused_subject_session?
+    return false unless Api::SubjectSession.subject(bearer_token)
+
+    if subject_refused_path_exists?
+      unauthorized!(CanCan::AccessDenied.new("Not available to this session"))
+    else
+      not_found!(StandardError.new("Not found"))
+    end
+    true
+  end
+
+  # The same rules that would serve the request to a User: a routed info endpoint, a custom action
+  # the dispatcher can dispatch, or a concrete model for the CRUD.
+  def subject_refused_path_exists?
+    return true if controller_name == "info"
+
+    model = begin
+      Api::ModelResolver.resolve(params, controller_path, controller_name)
+    rescue Api::ModelResolver::NotFound
+      nil
+    end
+    action = params[:do].presence || params[:action_name].presence
+    return Api::CustomActionDispatcher.action?(model, action.to_s) if action
+
+    !model.nil?
+  end
+
   def bearer_token
     pattern = /^Bearer /
     header = request.headers["Authorization"]
