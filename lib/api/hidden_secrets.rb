@@ -3,8 +3,9 @@ module Api
   # (Rails' filter_parameters convention) that the model already hides in some way: left out of its
   # default serializable_hash (Devise's encrypted_password), listed in its own json_attrs[:except]
   # (thecore_spot_overrides' encrypted_access_token), or declared in write_only_attributes. They are
-  # never readable through the API: not in v3 attributes, not through v2 request options, not
-  # through Ransack filters or sorts. A secret-named column the model doesn't hide stays readable.
+  # never readable through the API: not in v3 attributes, not in v2 answers, not through v2 request
+  # options, not through Ransack filters or sorts. Since 3.25.0 every column named like a secret is
+  # hidden too, unless the model lists it in api_readable_secrets.
   module HiddenSecrets
     # Names Rails treats as secrets, on top of the host's own filter_parameters.
     SECRET_NAMES = %i[passw secret token _key crypt salt certificate otp ssn cvv cvc].freeze
@@ -17,11 +18,19 @@ module Api
 
       (@hidden ||= Concurrent::Map.new).compute_if_absent(klass) do
         write_only = klass.respond_to?(:write_only_attributes) ? Array(klass.write_only_attributes).map(&:to_s) : []
+        readable = klass.respond_to?(:api_readable_secrets) ? Array(klass.api_readable_secrets).map(&:to_s) : []
         hidden_columns = left_out_by_default(klass) | excepted_by_json_attrs(klass)
-        # write_only_attributes are secrets by declaration, whatever their name.
-        (hidden_columns.select { |column| secret_name?(column) } | write_only).freeze
+        # Default-deny by name (MDA-116, #24): every column named like a secret, unless the model
+        # declares it readable (self.api_readable_secrets); plus what the model hides and the host's
+        # filter_parameters name; write_only_attributes are secrets by declaration, whatever their name.
+        by_name = klass.column_names.select { |column| SECRET_PATTERN.match?(column) }
+        (((by_name | hidden_columns.select { |column| secret_name?(column) }) - readable) | write_only).freeze
       end
     end
+
+    # The secret names alone, without the host's filter_parameters (which may list email): the same
+    # rule as the thecore_raw grants' SECRET_COLUMN.
+    SECRET_PATTERN = Regexp.union(SECRET_NAMES.map(&:to_s))
 
     def secret_name?(name)
       @secret_filter ||= ActiveSupport::ParameterFilter.new(SECRET_NAMES + Rails.application.config.filter_parameters)

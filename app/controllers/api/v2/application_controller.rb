@@ -210,6 +210,7 @@ class Api::V2::ApplicationController < ActionController::API
     authorize_custom_action!
     dispatched, body, status = Api::CustomActionDispatcher.call(@model, params, request)
     return false unless dispatched
+    @custom_action_dispatched = true
     apply_endpoint_response_headers
     [true, body.to_json(json_attrs), status]
   end
@@ -357,11 +358,23 @@ class Api::V2::ApplicationController < ActionController::API
     from_params = nil
     JSON_ATTRS_PARAMS.each { |key| from_params = params[key].deep_symbolize_keys if params[key].present? }
     return Api::V2::RequestJsonAttrs.from_params(from_params) if from_params.present?
-    begin
-      @json_attrs.presence || @model.json_attrs.presence || {}
-    rescue
-      {}
-    end
+    return @json_attrs if @json_attrs.present?
+
+    model_json_attrs
+  end
+
+  # The model's json_attrs, its hidden secrets added to except for the CRUD answers (MDA-116; a custom
+  # action's body is its own, and Hash#as_json would drop keys named like a column); one that raises
+  # is logged and serializes every column (MDA-120).
+  def model_json_attrs
+    attrs = @model.json_attrs.presence || {}
+    return attrs if @custom_action_dispatched
+
+    secrets = Api::HiddenSecrets.for(@model).map(&:to_sym)
+    secrets.empty? ? attrs : ModelDrivenApi.smart_merge(attrs, {except: secrets})
+  rescue => e
+    Rails.logger.warn("[model_driven_api] #{@model}.json_attrs failed (#{e.class}: #{e.message}): serializing with {}")
+    {}
   end
 
   def extract_model

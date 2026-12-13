@@ -39,19 +39,19 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
 
   def devise_user = @devise_user ||= devise_like.find(create_user.id)
 
-  test "attributes the model hides by default are never served through only when they are secrets" do
+  test "MDA-109 attributes the model hides by default are never served through only when they are secrets" do
     assert_equal({"id" => devise_user.id}, serialize(devise_user, only: %w[id encrypted_password]))
   end
 
-  test "attributes the model hides by default are still served through only when their name is not a secret's" do
+  test "MDA-109 attributes the model hides by default are still served through only when their name is not a secret's" do
     assert_equal({"id" => devise_user.id, "last_sign_in_at" => nil}, serialize(devise_user, only: %w[id last_sign_in_at]))
   end
 
-  test "attributes the model hides by default are never served as methods" do
+  test "MDA-109 attributes the model hides by default are never served as methods" do
     assert_equal({"id" => devise_user.id}, serialize(devise_user, only: %w[id], methods: %w[encrypted_password]))
   end
 
-  test "attributes the model hides by default stay hidden when the client only excludes other columns" do
+  test "MDA-109 attributes the model hides by default stay hidden when the client only excludes other columns" do
     refute serialize(devise_user, except: %w[email]).key?("encrypted_password")
   end
 
@@ -91,33 +91,33 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
 
   def record = @record ||= methods_klass.find(role.id)
 
-  test "methods run as before when the model declares them, side effects included" do
+  test "MDA-110 methods run as before when the model declares them, side effects included" do
     assert_equal({"id" => role.id, "declared_writer!" => "declared"}, serialize(record, only: %w[id], methods: %w[declared_writer!]))
     assert_equal "written on purpose", role.reload.name
   end
 
-  test "methods serve an undeclared public reader written in our code" do
+  test "MDA-110 methods serve an undeclared public reader written in our code" do
     assert_equal({"id" => role.id, "our_reader" => "read Reader"}, serialize(record, only: %w[id], methods: %w[our_reader]))
   end
 
-  test "methods drop an undeclared method of ours that writes, keeping the other fields and the data" do
+  test "MDA-110 methods drop an undeclared method of ours that writes, keeping the other fields and the data" do
     assert_equal({"id" => role.id, "our_reader" => "read Reader"}, serialize(record, only: %w[id], methods: %w[our_writer our_reader]))
     assert_equal "Reader", role.reload.name
   end
 
-  test "methods drop an undeclared method that raises, instead of failing the response" do
+  test "MDA-110 methods drop an undeclared method that raises, instead of failing the response" do
     assert_equal({"id" => role.id}, serialize(record, only: %w[id], methods: %w[our_raising]))
   end
 
-  test "methods never call undeclared names ending in ! or =, private ones, or ones needing arguments" do
+  test "MDA-110 methods never call undeclared names ending in ! or =, private ones, or ones needing arguments" do
     assert_equal({"id" => role.id}, serialize(record, only: %w[id], methods: %w[our_bang! name= our_private our_with_argument]))
   end
 
-  test "methods never call methods written outside the app and the thecore gems" do
+  test "MDA-110 methods never call methods written outside the app and the thecore gems" do
     assert_equal({"id" => role.id}, serialize(record, only: %w[id], methods: %w[foreign_reader]))
   end
 
-  test "methods never call methods of a non-thecore gem installed inside the app, as deploy images do (/app/vendor/bundle)" do
+  test "MDA-110 methods never call methods of a non-thecore gem installed inside the app, as deploy images do (/app/vendor/bundle)" do
     gem_dir = Rails.root.join("vendor/bundle/ruby/3.3.0/gems/foreign-1.0").to_s
     foreign = Gem::Specification.new { |spec|
       spec.name = "foreign"
@@ -131,12 +131,12 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
     end
   end
 
-  test "methods never call framework methods" do
+  test "MDA-110 methods never call framework methods" do
     assert_equal({"id" => role.id}, serialize(record, only: %w[id], methods: %w[destroy touch attributes delete]))
     assert_equal true, Role.exists?(role.id)
   end
 
-  test "methods serve columns, associations and <association>_ids as plain reads" do
+  test "MDA-110 methods serve columns, associations and <association>_ids as plain reads" do
     user = create_user
     user.roles << role
 
@@ -185,20 +185,20 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
     end
   end
 
-  test "methods callbacks never call an undeclared callback, whichever chain registers it" do
+  test "MDA-115 methods callbacks never call an undeclared callback, whichever chain registers it" do
     assert_equal({"id" => role.id}, serialize(callback_record, only: %w[id], methods: %w[our_validation_callback our_external_callback]))
     assert_empty calls
   end
 
-  test "methods callbacks still run a callback the model declares in json_attrs[:methods]" do
+  test "MDA-115 methods callbacks still run a callback the model declares in json_attrs[:methods]" do
     assert_equal({"id" => role.id, "declared_callback" => "declared"}, serialize(callback_record, only: %w[id], methods: %w[declared_callback]))
   end
 
-  test "methods callbacks still serve a public method of ours that is not a callback" do
+  test "MDA-115 methods callbacks still serve a public method of ours that is not a callback" do
     assert_equal({"id" => role.id, "our_reader" => "read Reader"}, serialize(callback_record, only: %w[id], methods: %w[our_reader]))
   end
 
-  test "methods callbacks log the refusal as a callback" do
+  test "MDA-115 methods callbacks log the refusal as a callback" do
     warns = capture_warns do
       serialize(callback_record, only: %w[id], methods: %w[our_external_callback])
     end
@@ -206,7 +206,7 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
     assert_equal 1, warns.grep(/Role#our_external_callback dropped \(a callback\)/).size
   end
 
-  test "methods callbacks apply to included records too" do
+  test "MDA-115 methods callbacks apply to included records too" do
     with_const(Object, :CallbackUser, callback_user_class) do
       message_class = Class.new(PushMessage) do
         def self.name = "PushMessage"
@@ -222,7 +222,7 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
     end
   end
 
-  test "methods callbacks apply to a polymorphic record with the rules of its own class" do
+  test "MDA-115 methods callbacks apply to a polymorphic record with the rules of its own class" do
     with_const(Object, :CallbackUser, callback_user_class) do
       message_class = Class.new(PushMessage) do
         def self.name = "PushMessage"
@@ -239,7 +239,7 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
     end
   end
 
-  test "methods log each dropped name once per request" do
+  test "MDA-111 methods log each dropped name once per request" do
     warns = capture_warns do
       serialize([record, record], only: %w[id], methods: %w[destroy])
     end
@@ -251,17 +251,17 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
 
   def user_with_role = @user_with_role ||= create_user.tap { |u| u.roles << role }
 
-  test "include keeps real associations and applies the rules to the associated records" do
+  test "MDA-112 include keeps real associations and applies the rules to the associated records" do
     assert_equal({"id" => user_with_role.id, "roles" => [{"name" => "Reader"}]},
       serialize(user_with_role, only: %w[id], include: {roles: {only: %w[name], methods: %w[destroy]}}))
     assert_equal true, Role.exists?(role.id)
   end
 
-  test "include accepts the array form" do
+  test "MDA-112 include accepts the array form" do
     assert_equal %w[id roles], serialize(user_with_role, only: %w[id], include: %w[roles destroy]).keys
   end
 
-  test "include follows a polymorphic association with the rules of each record's own class" do
+  test "MDA-112 include follows a polymorphic association with the rules of each record's own class" do
     user = user_with_role
     # The dummy app's only polymorphic association is Active Storage's, which it doesn't
     # configure: a test-only one over PushMessage's existing sender_user_id / message_type.
@@ -279,7 +279,7 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
       serialize(klass.find(message.id), only: %w[id], include: {subject: {only: %w[id], include: {roles: {only: %w[name]}}}}))
   end
 
-  test "applies the same rules to ActiveModel objects a custom action returns" do
+  test "MDA-113 applies the same rules to ActiveModel objects a custom action returns" do
     summary_class = Class.new do
       include ActiveModel::Serializers::JSON
 
@@ -295,7 +295,7 @@ class Api::V2::RequestJsonAttrsTest < ActiveSupport::TestCase
     assert_equal true, Role.exists?(role.id)
   end
 
-  test "leaves options built by the code untouched" do
+  test "MDA-114 leaves options built by the code untouched" do
     assert role.as_json(only: %w[id], methods: %w[destroy]).key?("destroy")
   end
 end
