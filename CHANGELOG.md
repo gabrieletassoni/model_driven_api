@@ -1,3 +1,12 @@
+## [3.24.1] - 2026-12-13
+
+### Changed
+- **The gemspec declares `http_accept_language`** (`~> 2.1`, model_driven_api#14) and `lib/model_driven_api.rb` requires it: `Api::V2::ApplicationController` includes `HttpAcceptLanguage::AutoLocale`, and the library came only through thecore_backend_commons, which stops bringing it (its BC-079, thecore_backend_commons#33). Nothing changes for hosts: the API still answers in the client's `Accept-Language`.
+
+### Development
+- Tests: `Accept-Language: it` / `en` choose the language of the answer (`test/requests/api/v2/accept_language_test.rb`); the gemspec test checks the dependency and the self-contained require test checks `HttpAcceptLanguage`.
+- The Dummy schema is regenerated from the dependency chain (thecore_auth_commons 3.17's `ldap_servers.transport`/`ca_certificate`, `otp_challenges`, the Solid Queue/Cable tables): two LdapServer tests errored on the new `transport` callback.
+
 ## [3.24.0] - 2026-12-10
 
 On the ATOM CI line `atom-ci/v3` (thecore spec #43, model_driven_api#9).
