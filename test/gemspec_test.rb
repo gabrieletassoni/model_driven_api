@@ -32,4 +32,12 @@ class GemspecTest < ActiveSupport::TestCase
     assert_not commons.requirement.satisfied_by?(Gem::Version.new('3.16.0'))
     assert commons.requirement.satisfied_by?(Gem::Version.new('3.17.0'))
   end
+
+  # Api::V2::ApplicationController includes HttpAcceptLanguage::AutoLocale: the gem is declared here,
+  # not left to thecore_backend_commons, which stops bringing it (model_driven_api#14, its BC-079).
+  def test_declares_http_accept_language
+    accept_language = SPEC.runtime_dependencies.find { |d| d.name == 'http_accept_language' }
+    assert accept_language, 'http_accept_language is a runtime dependency'
+    assert accept_language.requirement.satisfied_by?(Gem::Version.new('2.1.1'))
+  end
 end

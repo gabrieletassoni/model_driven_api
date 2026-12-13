@@ -39,6 +39,10 @@ Gem::Specification.new do |spec|
   spec.add_dependency "kaminari", "~> 1.2"
   # OpenStruct (the authentication error passed to unauthenticated!): a bundled gem from Ruby 3.5.
   spec.add_dependency "ostruct"
+  # HttpAcceptLanguage::AutoLocale (Api::V2::ApplicationController): the API answers in the client's
+  # Accept-Language. Declared here since thecore_backend_commons stops bringing it (model_driven_api#14).
+  # https://github.com/iain/http_accept_language
+  spec.add_dependency "http_accept_language", "~> 2.1"
   # https://github.com/jwt/ruby-jwt
   spec.add_dependency "jwt", "~> 3.0"
 
