@@ -1,6 +1,6 @@
 # Behaviour inventory: model_driven_api
 
-- **ATOM**: model_driven_api, release line 3 (3.24.1)
+- **ATOM**: model_driven_api, release line 3 (3.25.0)
 - **Last full audit**: 2026-12-13 (confirmed by the maintainer, Phase B of gabrieletassoni/thecore#43)
 - **Seams**: [Authentication and JWT](#authentication-and-jwt) · [WebSocket JWT decoder registration](#websocket-jwt-decoder-registration) · [API v2 CRUD and search](#api-v2-crud-and-search) · [API v3 JSON:API](#api-v3-jsonapi) · [Custom actions and subject sessions](#custom-actions-and-subject-sessions) · [PushSubscriber endpoints](#pushsubscriber-endpoints) · [raw/sql](#rawsql) · [info and OpenAPI](#info-and-openapi) · [Serialization options and hidden secrets](#serialization-options-and-hidden-secrets) · [Error answers](#error-answers) · [Boot-time invariants and host-wide configuration](#boot-time-invariants-and-host-wide-configuration)
 
@@ -709,20 +709,20 @@ ACME host (`app/models/integration_log.rb`: `severity`, `description`, `data` js
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-082 | security | confirmed | existing, not id-named: `test/requests/api/raw_sql_grants_test.rb` |
-| MDA-083 | host contract | confirmed | existing, not id-named: `test/requests/api/raw_sql_test.rb` |
-| MDA-084 | host contract | confirmed | existing, not id-named: `test/requests/api/raw_sql_test.rb` |
-| MDA-085 | security | confirmed | existing, not id-named: `test/requests/api/raw_sql_test.rb` |
-| MDA-086 | security | confirmed | existing, not id-named: `test/requests/api/raw_sql_test.rb` |
-| MDA-087 | security | confirmed | existing, not id-named: `test/requests/api/raw_sql_test.rb` |
-| MDA-088 | security | confirmed | existing, not id-named: `test/requests/api/raw_sql_grants_test.rb`, `test/lib/raw_sql_grants_test.rb` |
-| MDA-089 | security | disputed: [#22](https://github.com/gabrieletassoni/model_driven_api/issues/22) | |
-| MDA-090 | security | disputed: [#22](https://github.com/gabrieletassoni/model_driven_api/issues/22) | existing, not id-named: `test/requests/api/raw_sql_test.rb` |
-| MDA-091 | host contract | confirmed | existing, not id-named: `test/requests/api/raw_sql_test.rb` |
-| MDA-092 | other | confirmed | existing, not id-named: `test/requests/api/raw_sql_test.rb` |
-| MDA-093 | security | confirmed | existing, not id-named: `test/lib/raw_sql_grants_test.rb` |
-| MDA-094 | host contract | confirmed | existing, not id-named: `test/lib/raw_sql_grants_test.rb` |
-| MDA-095 | security | confirmed | existing, not id-named: `test/requests/api/raw_sql_grants_test.rb`, `test/lib/raw_sql_grants_test.rb` |
+| MDA-082 | security | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-083 | host contract | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-084 | host contract | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-085 | security | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-086 | security | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-087 | security | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-088 | security | confirmed | `test/requests/api/raw_sql_grants_test.rb` |
+| MDA-089 | security | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-090 | security | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-091 | host contract | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-092 | other | confirmed | `test/requests/api/raw_sql_test.rb` |
+| MDA-093 | security | confirmed | `test/lib/raw_sql_grants_test.rb` |
+| MDA-094 | host contract | confirmed | `test/lib/raw_sql_grants_test.rb` |
+| MDA-095 | security | confirmed | `test/requests/api/raw_sql_grants_test.rb` |
 
 **MDA-082 Who may call it.** Any authenticated User (no CanCan rule); no token → 401 (MDA-009).
 `GET` with `?query=` and `POST` with `query` in the body are the same.
@@ -761,19 +761,26 @@ through a string (`query_to_xml('select encrypted_password from users', ...)`), 
 (`SELECT * FROM used_tokens`), `pg_read_file('/etc/hostname')` and `pg_authid` all answer
 `{"error":"raw_sql_rejected","reason":"not_permitted"}`; non-secret columns are served.
 
-**MDA-089 Reduced protection.** *Today*: Given the role missing, not usable, or with `set_config` still
-executable (`RawSqlGrants.reasons` not empty, e.g. `["set_config_executable"]` on a database where the
-grants never ran), then the query runs as the app's own (superuser) role, with the parser, `READ
-ONLY` and limits only: `SELECT encrypted_password FROM users` → 200 with the bcrypt hash,
-`SELECT pg_read_file('/etc/hostname')` → 200 with the server's file, `SELECT count(*) FROM pg_authid`
-→ 200. *Intended* (maintainer, 2026-12-13, [#22](https://github.com/gabrieletassoni/model_driven_api/issues/22)): fail closed: `{"error":"raw_sql_rejected","reason":"protection_reduced"}` unless `RAW_SQL_ALLOW_REDUCED=true`.
+**MDA-089 Reduced protection fails closed.** Given the role missing, not usable, or with `set_config`
+still executable (`RawSqlGrants.reasons` not empty, e.g. `["set_config_executable"]` on a database
+where the grants never ran), then every query answers `{"error":"raw_sql_rejected","reason":
+"protection_reduced"}` (v3 422, v2 400), `RAW_SQL_ENFORCE=false` included; given
+`RAW_SQL_ALLOW_REDUCED=true` (case and spaces ignored), then the query runs as the app's own role with
+the parser, `READ ONLY` and the limits only (secrets and server files readable: an explicit opt-in).
+Fixed in 3.25.0 ([#22](https://github.com/gabrieletassoni/model_driven_api/issues/22)): before it, reduced protection served `SELECT encrypted_password FROM
+users`, `pg_read_file('/etc/hostname')` and `pg_authid` to any authenticated user. All 11 Labs
+backends had full protection on 2026-12-13 (read-only check).
 
-**MDA-090 `RAW_SQL_ENFORCE=false`.** *Today*: Given the variable `"false"` (case and spaces ignored: `" FALSE "`
-too; `"0"` does not), when a query is *rejected* (parser, size, `not_permitted`), then it is logged
-and run again the old way (regex `^(WITH .+)?SELECT `, `connection.execute`, as the app's role, no
-limits): `SELECT encrypted_password FROM users` → 200 with the hash even under full protection;
-`SELECT 1 AS x; SELECT 2 AS y` → 200 `[{"y":2}]`. A *failed* query (timeout, error, oversize) is never
-rerun. The legacy path's errors answer v3 400 `{"error": <PostgreSQL's message>}`, v2 400 as MDA-083. *Intended* (maintainer, 2026-12-13, [#22](https://github.com/gabrieletassoni/model_driven_api/issues/22)): `not_permitted` never rerun; a rerun runs under `thecore_raw` when protected; the legacy path answers the enforced body.
+**MDA-090 `RAW_SQL_ENFORCE=false`.** Given the variable `"false"` (case and spaces ignored: `" FALSE "`
+too; `"0"` does not), when a query is rejected by the parser or the size cap, then it is logged and
+run again the old way (regex `^(WITH .+)?SELECT `, the statements as written, in a rolled-back
+transaction, as `thecore_raw` when the protection is full, no limits): `SELECT 1 AS x; SELECT 2 AS y`
+→ 200 `[{"y":2}]`; `SELECT current_user AS who FOR UPDATE` → `[{"who":"thecore_raw"}]`. A
+`not_permitted` or `protection_reduced` rejection and a failed query (timeout, error, oversize) are
+never rerun. The rerun's errors answer the enforced body (`{"error":"raw_sql_failed","reason":
+"query_error","sqlstate":"22012"}`, v3 422, v2 400). Fixed in 3.25.0 ([#22](https://github.com/gabrieletassoni/model_driven_api/issues/22)): before it,
+`not_permitted` queries were rerun as the app's role (`SELECT encrypted_password FROM users` served
+the hashes even under full protection) and the rerun answered v3 with PostgreSQL's message.
 
 **MDA-091 The IntegrationLog host contract.** Given `RAW_SQL_ENFORCE=false` and a host defining
 `::IntegrationLog`, then a rerun writes `IntegrationLog.create!(severity: "warning", description:
@@ -1144,5 +1151,6 @@ closure (thecore_auth_commons, thecore_backend_commons, thecore_settings); `wrap
 `respond_to?`, `defined?(::Rails::Server)`, `klass.respond_to?(:__callbacks)` and
 `app.config.respond_to?(:active_record)` are Rails framework probes.
 
-Used with no guard and missing from the gemspec: `PG::Result::PG_DIAG_SQLSTATE`
-(`lib/safe_sql_executor.rb:206`, the `pg` gem, only in the Gemfile): raw/sql open question 4.
+`PG::Result::PG_DIAG_SQLSTATE` (`lib/safe_sql_executor.rb`, the `pg` gem) was used with no guard while
+`pg` sat only in the Gemfile: `pg` is declared in the gemspec and required by the executor since
+3.25.0 (#22), so it is in the closure.

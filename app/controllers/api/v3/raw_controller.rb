@@ -1,6 +1,7 @@
 # POST|GET /api/v3/raw/sql: the rows of one SELECT as a plain JSON array (ADR 0004). Executed by
 # SafeSqlExecutor (host ADR 0048, private ticket 5835): 422 for a rejected or failed query, 413 for a result
-# over RAW_SQL_MAX_RESULT_BYTES, never with PostgreSQL's message.
+# over RAW_SQL_MAX_RESULT_BYTES, never with PostgreSQL's message (the RAW_SQL_ENFORCE=false rerun
+# included, MDA-090).
 class Api::V3::RawController < Api::V3::ApplicationController
   skip_before_action :extract_model
 
@@ -11,8 +12,5 @@ class Api::V3::RawController < Api::V3::ApplicationController
     render json: result, status: 200
   rescue SafeSqlExecutor::Error => e
     render json: e, status: e.http_status
-  rescue ArgumentError, ActiveRecord::StatementInvalid => e
-    # Only the RAW_SQL_ENFORCE=false fallback raises these, answered as before ADR 0048.
-    render json: {error: e.message}, status: 400
   end
 end

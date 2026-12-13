@@ -50,7 +50,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     "EXPLAIN" => ["EXPLAIN SELECT 1", "only_single_select"],
     "a syntax error" => ["SELEC 1", "syntax_error"]
   }.each do |label, (query, reason)|
-    test "a statement that writes or keeps state: rejects #{label} with 422 in v3 and 400 in v2, and writes nothing" do
+    test "MDA-085 a statement that writes or keeps state: rejects #{label} with 422 in v3 and 400 in v2, and writes nothing" do
       raw_sql("v3", query)
       assert_response 422
       assert_equal({"error" => "raw_sql_rejected", "reason" => reason}, body)
@@ -67,7 +67,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
   # a proper SELECT
   PROPER_SELECT = "SELECT json_agg(name ORDER BY name) AS result FROM roles WHERE name LIKE 'raw-sql-%'".freeze
 
-  test "a proper SELECT answers in v2 with the value of result, as before" do
+  test "MDA-083 a proper SELECT answers in v2 with the value of result, as before" do
     create_roles("raw-sql-a", "raw-sql-b")
     raw_sql("v2", PROPER_SELECT)
 
@@ -75,7 +75,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     assert_equal '["raw-sql-a", "raw-sql-b"]', response.body
   end
 
-  test "a proper SELECT answers in v3 with the rows as a plain array, as before" do
+  test "MDA-084 a proper SELECT answers in v3 with the rows as a plain array, as before" do
     create_roles("raw-sql-a", "raw-sql-b")
     raw_sql("v3", PROPER_SELECT)
 
@@ -88,7 +88,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
 
   def advisory_locks = conn.select_value("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 4242")
 
-  test "a session advisory lock taken out of the parser's sight is not permitted to the thecore_raw role" do
+  test "MDA-087 a session advisory lock taken out of the parser's sight is not permitted to the thecore_raw role" do
     raw_sql("v3", HIDDEN_LOCK)
 
     assert_response 422
@@ -98,23 +98,23 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
 
   # Where the app is not superuser the grants are skipped: the lock must still not outlive the
   # request on the pooled connection.
-  test "a session advisory lock taken out of the parser's sight does not outlive the request on an installation without the role" do
+  test "MDA-087 a session advisory lock taken out of the parser's sight does not outlive the request on an installation without the role" do
     RawSqlGrants.stub(:protected?, false) do
-      raw_sql("v3", HIDDEN_LOCK)
+      with_env("RAW_SQL_ALLOW_REDUCED" => "true") { raw_sql("v3", HIDDEN_LOCK) }
     end
 
     assert_response 200
     assert_equal 0, advisory_locks
   end
 
-  test "runs the query READ ONLY, so a write the parser cannot see is not permitted" do
+  test "MDA-087 runs the query READ ONLY, so a write the parser cannot see is not permitted" do
     raw_sql("v3", "SELECT nextval('roles_id_seq') AS result")
 
     assert_response 422
     assert_equal({"error" => "raw_sql_rejected", "reason" => "not_permitted"}, body)
   end
 
-  test "stops a query over RAW_SQL_STATEMENT_TIMEOUT" do
+  test "MDA-086 stops a query over RAW_SQL_STATEMENT_TIMEOUT" do
     query = "SELECT count(*) AS result FROM generate_series(1, 1000000000)"
     with_env("RAW_SQL_STATEMENT_TIMEOUT" => "100ms") do
       raw_sql("v3", query)
@@ -127,7 +127,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "answers 413 in v3 (400 in v2) for a result over RAW_SQL_MAX_RESULT_BYTES" do
+  test "MDA-086 answers 413 in v3 (400 in v2) for a result over RAW_SQL_MAX_RESULT_BYTES" do
     query = "SELECT repeat('x', 100) AS result"
     with_env("RAW_SQL_MAX_RESULT_BYTES" => "50") do
       raw_sql("v3", query)
@@ -140,7 +140,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "rejects a query over RAW_SQL_MAX_QUERY_BYTES before parsing it" do
+  test "MDA-085 rejects a query over RAW_SQL_MAX_QUERY_BYTES before parsing it" do
     with_env("RAW_SQL_MAX_QUERY_BYTES" => "20") do
       raw_sql("v3", "SELECT 1 AS result, 2 AS other, 3 AS third")
     end
@@ -149,7 +149,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     assert_equal({"error" => "raw_sql_rejected", "reason" => "query_too_large"}, body)
   end
 
-  test "ignores a byte cap that is not a number instead of failing every query" do
+  test "MDA-092 ignores a byte cap that is not a number instead of failing every query" do
     with_env("RAW_SQL_MAX_QUERY_BYTES" => "10MB") do
       raw_sql("v3", "SELECT 1 AS result")
     end
@@ -158,7 +158,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     assert_equal [{"result" => 1}], body
   end
 
-  test "never answers with PostgreSQL's message, only the SQLSTATE" do
+  test "MDA-086 never answers with PostgreSQL's message, only the SQLSTATE" do
     raw_sql("v3", "SELECT secret_column AS result FROM roles")
 
     assert_response 422
@@ -176,26 +176,26 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     IntegrationLog.entries.clear
   end
 
-  test "with RAW_SQL_ENFORCE=false logs a rejected query as an IntegrationLog warning and runs it the old way (host contract: IntegrationLog present)" do
+  test "MDA-091 with RAW_SQL_ENFORCE=false logs a rejected query as an IntegrationLog warning and runs it the old way (host contract: IntegrationLog present)" do
     setup_enforce_false
     with_env("RAW_SQL_ENFORCE" => "false") do
-      raw_sql("v3", "SELECT name AS result FROM roles WHERE name = 'raw-sql-a' FOR UPDATE")
+      raw_sql("v3", "SELECT 1 AS x; SELECT name AS result FROM roles WHERE name = 'raw-sql-a'")
     end
 
     assert_response 200
     assert_equal [{"result" => "raw-sql-a"}], body
     assert_equal 1, logs.size
     assert_equal "warning", logs.first[:severity]
-    assert_equal "locking_clause", logs.first[:data][:reason]
+    assert_equal "only_single_select", logs.first[:data][:reason]
   end
 
-  test "with RAW_SQL_ENFORCE=false falls back without logging and without raising when the host has no IntegrationLog (host contract: IntegrationLog absent)" do
+  test "MDA-091 with RAW_SQL_ENFORCE=false falls back without logging and without raising when the host has no IntegrationLog (host contract: IntegrationLog absent)" do
     setup_enforce_false
     integration_log = ::IntegrationLog # loads it, so it can be put back
     Object.send(:remove_const, :IntegrationLog)
     with_env("RAW_SQL_ENFORCE" => "false") do
       refute defined?(::IntegrationLog), "IntegrationLog must be absent while the request runs"
-      raw_sql("v3", "SELECT name AS result FROM roles WHERE name = 'raw-sql-a' FOR UPDATE")
+      raw_sql("v3", "SELECT 1 AS x; SELECT name AS result FROM roles WHERE name = 'raw-sql-a'")
       refute defined?(::IntegrationLog), "IntegrationLog must be absent while the request runs"
     end
 
@@ -206,10 +206,10 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     Object.const_set(:IntegrationLog, integration_log) if integration_log && !Object.const_defined?(:IntegrationLog, false)
   end
 
-  test "with RAW_SQL_ENFORCE=false falls back the old way in v2 too, answering with the value of result" do
+  test "MDA-090 with RAW_SQL_ENFORCE=false falls back the old way in v2 too, answering with the value of result" do
     setup_enforce_false
     with_env("RAW_SQL_ENFORCE" => "false") do
-      raw_sql("v2", "SELECT to_json(name) AS result FROM roles WHERE name = 'raw-sql-a' FOR UPDATE")
+      raw_sql("v2", "SELECT 1 AS x; SELECT to_json(name) AS result FROM roles WHERE name = 'raw-sql-a'")
     end
 
     assert_response 200
@@ -217,7 +217,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     assert_equal 1, logs.size
   end
 
-  test "with RAW_SQL_ENFORCE=false does not rerun a query that timed out" do
+  test "MDA-090 with RAW_SQL_ENFORCE=false does not rerun a query that timed out" do
     setup_enforce_false
     with_env("RAW_SQL_ENFORCE" => "false", "RAW_SQL_STATEMENT_TIMEOUT" => "100ms") do
       raw_sql("v3", "SELECT count(*) AS result FROM generate_series(1, 1000000000)")
@@ -228,7 +228,7 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     assert_empty logs
   end
 
-  test "with RAW_SQL_ENFORCE=false does not rerun a query that is simply broken" do
+  test "MDA-090 with RAW_SQL_ENFORCE=false does not rerun a query that is simply broken" do
     setup_enforce_false
     with_env("RAW_SQL_ENFORCE" => "false") do
       raw_sql("v3", "SELECT secret_column AS result FROM roles")
@@ -236,5 +236,57 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
 
     assert_response 422
     assert_empty logs
+  end
+
+  test "MDA-089 under reduced protection every query is refused, unless RAW_SQL_ALLOW_REDUCED=true" do
+    RawSqlGrants.stub(:protected?, false) do
+      %w[v3 v2].each do |version|
+        raw_sql(version, "SELECT 1 AS result")
+        assert_equal({"error" => "raw_sql_rejected", "reason" => "protection_reduced"}, body)
+      end
+      assert_response 400
+      with_env("RAW_SQL_ENFORCE" => "false") { raw_sql("v3", "SELECT 1 AS result") }
+      assert_response 422
+      with_env("RAW_SQL_ALLOW_REDUCED" => " TRUE ") { raw_sql("v3", "SELECT 1 AS result") }
+      assert_response 200
+      assert_equal [{"result" => 1}], body
+    end
+  end
+
+  test "MDA-090 with RAW_SQL_ENFORCE=false a not_permitted query is never rerun" do
+    setup_enforce_false
+    with_env("RAW_SQL_ENFORCE" => "false") do
+      raw_sql("v3", "SELECT json_agg(encrypted_password) AS result FROM users")
+    end
+
+    assert_response 422
+    assert_equal({"error" => "raw_sql_rejected", "reason" => "not_permitted"}, body)
+    assert_empty logs
+  end
+
+  test "MDA-090 the RAW_SQL_ENFORCE=false rerun runs as thecore_raw and answers the enforced body" do
+    setup_enforce_false
+    with_env("RAW_SQL_ENFORCE" => "false") do
+      raw_sql("v3", "SELECT current_user AS who FOR UPDATE")
+      assert_response 200
+      assert_equal [{"who" => "thecore_raw"}], body
+
+      raw_sql("v3", "SELECT 1/0 AS x FOR UPDATE")
+      assert_response 422
+      assert_equal({"error" => "raw_sql_failed", "reason" => "query_error", "sqlstate" => "22012"}, body)
+
+      raw_sql("v3", "SELECT 1 AS x; SELECT encrypted_password AS y FROM users")
+      assert_response 422
+      assert_equal({"error" => "raw_sql_rejected", "reason" => "not_permitted"}, body)
+    end
+  end
+
+  test "MDA-082 any authenticated user; GET with ?query= is the same as POST; no token 401" do
+    get "/api/v3/raw/sql", params: {query: "SELECT 7 AS x"}, headers: auth_headers_for(@user).except("Content-Type")
+    assert_response 200
+    assert_equal [{"x" => 7}], body
+
+    post "/api/v3/raw/sql", params: {query: "SELECT 7 AS x"}.to_json, headers: {"Content-Type" => "application/json"}
+    assert_response 401
   end
 end

@@ -1,3 +1,4 @@
+require "pg"
 require "pg_query"
 require "securerandom"
 
@@ -106,14 +107,32 @@ module SafeSqlExecutor
   # the legacy path's errors (ArgumentError, ActiveRecord::StatementInvalid) come through as before.
   def execute_select(query, correlation_id: nil)
     correlation_id ||= SecureRandom.uuid
+    guard_protection!
     validate!(query)
     run(query, correlation_id)
   rescue Error => e
     Rails.logger.warn("[raw_sql #{correlation_id}] #{e.kind} #{e.reason}")
-    raise if e.is_a?(Failed) || enforce?
+    raise if e.is_a?(Failed) || enforce? || FINAL_REJECTIONS.include?(e.reason)
 
     log_unenforced(query, e, correlation_id)
-    legacy_execute(query)
+    legacy_execute(query, correlation_id)
+  end
+
+  # Rejections RAW_SQL_ENFORCE=false never reruns (MDA-090, #22): what the thecore_raw role refuses,
+  # and any query while the protection is reduced.
+  FINAL_REJECTIONS = %w[not_permitted protection_reduced].freeze
+
+  # Fail closed (MDA-089, #22): with the thecore_raw protection reduced (grants never applied, a
+  # non-superuser app, set_config executable), every query is refused unless the deployment opts in
+  # with RAW_SQL_ALLOW_REDUCED=true.
+  def guard_protection!
+    return if allow_reduced? || RawSqlGrants.protected?
+
+    raise Rejected, "protection_reduced"
+  end
+
+  def allow_reduced?
+    ENV["RAW_SQL_ALLOW_REDUCED"].to_s.strip.downcase == "true"
   end
 
   def enforce?
@@ -228,11 +247,21 @@ module SafeSqlExecutor
   end
 
   # The pre-ADR 0048 behaviour, reached only with RAW_SQL_ENFORCE=false.
-  def legacy_execute(query)
-    unless query.strip.gsub(/\s+/, " ").upcase.match?(/^(WITH .+)?SELECT /)
-      raise ArgumentError, "Only SELECT queries (including with CTEs) are allowed"
-    end
+  # The RAW_SQL_ENFORCE=false rerun of a parser or size rejection: the old regex check, then the query
+  # as written (several statements answer the last one's rows), in its own transaction, rolled back,
+  # as thecore_raw when the protection is full (MDA-090). Its errors are the enforced path's.
+  def legacy_execute(query, correlation_id = nil)
+    raise Rejected, "only_single_select" unless query.strip.gsub(/\s+/, " ").upcase.match?(/^(WITH .+)?SELECT /)
 
-    ActiveRecord::Base.connection.execute(query).to_a
+    conn = ActiveRecord::Base.connection
+    rows = nil
+    conn.transaction(requires_new: true) do
+      conn.execute("SET LOCAL ROLE #{RawSqlGrants::ROLE}") if RawSqlGrants.protected?(conn)
+      rows = conn.execute(query).to_a
+      raise ActiveRecord::Rollback
+    end
+    rows
+  rescue ActiveRecord::StatementInvalid => e
+    raise translate(e, correlation_id)
   end
 end
