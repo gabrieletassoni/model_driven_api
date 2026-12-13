@@ -67,5 +67,8 @@ Gem::Specification.new do |spec|
 
   # PostgreSQL's own parser: raw/sql accepts exactly one plain SELECT (host ADR 0048, Odoo #5835).
   # >= 6.2.5 fixes GHSA-6ggm-xmc9-8ffg (heap overflow in normalize, which we never call anyway).
+  # The PostgreSQL driver: SafeSqlExecutor reads the SQLSTATE through PG::Result (raw/sql, #22); the gem
+  # is PostgreSQL-only.
+  spec.add_dependency "pg", "~> 1.1"
   spec.add_dependency 'pg_query', '>= 6.2.5', '< 7'
 end

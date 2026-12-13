@@ -13,7 +13,7 @@ class SelfContainedRequireTest < ActiveSupport::TestCase
       require "rails"
       require "active_record/railtie"
       require "model_driven_api"
-      missing = %w[JSONAPI::Serializer Pagy Kaminari Ransack SimpleCommand JWT ThecoreAuthCommons PgQuery HttpAcceptLanguage].reject { |c| Object.const_defined?(c) }
+      missing = %w[JSONAPI::Serializer Pagy Kaminari Ransack SimpleCommand JWT ThecoreAuthCommons PgQuery PG HttpAcceptLanguage].reject { |c| Object.const_defined?(c) }
       print missing.join(",")
     RUBY
     out, err, status = Open3.capture3("ruby", "-e", script, chdir: File.expand_path("../..", __dir__))
