@@ -49,13 +49,15 @@ class ApiRecordLevelAuthorizationTest < ActionDispatch::IntegrationTest
 
   test "v2 show refuses a record the conditions do not allow" do
     without_exception_rendering do
-      assert_raises(CanCan::AccessDenied) { get "/api/v2/push_subscribers/#{@theirs.id}", headers: @headers }
+      get "/api/v2/push_subscribers/#{@theirs.id}", headers: @headers
+      assert_response :forbidden
     end
   end
 
   test "v2 show refuses a record outside a condition through an association" do
     without_exception_rendering do
-      assert_raises(CanCan::AccessDenied) { get "/api/v2/roles/#{@their_role.id}", headers: @headers }
+      get "/api/v2/roles/#{@their_role.id}", headers: @headers
+      assert_response :forbidden
     end
   end
 
@@ -88,10 +90,9 @@ class ApiRecordLevelAuthorizationTest < ActionDispatch::IntegrationTest
 
   test "v2 update_multi and destroy_multi refuses, changing nothing, when one of the records is not allowed" do
     without_exception_rendering do
-      assert_raises(CanCan::AccessDenied) do
-        put "/api/v2/push_subscribers/#{@mine.id}/multi",
-          params: {ids: "#{@mine.id},#{@theirs.id}", push_subscriber: {user_agent: "changed"}}.to_json, headers: @headers.merge("Content-Type" => "application/json")
-      end
+      put "/api/v2/push_subscribers/#{@mine.id}/multi",
+        params: {ids: "#{@mine.id},#{@theirs.id}", push_subscriber: {user_agent: "changed"}}.to_json, headers: @headers.merge("Content-Type" => "application/json")
+      assert_response :forbidden
     end
     assert_equal ["Mozilla/5.0 TestBrowser"] * 2, [@mine.reload.user_agent, @theirs.reload.user_agent]
   end
@@ -105,9 +106,8 @@ class ApiRecordLevelAuthorizationTest < ActionDispatch::IntegrationTest
 
   test "v2 update_multi and destroy_multi refuses, destroying nothing, when one of the records is not allowed" do
     without_exception_rendering do
-      assert_raises(CanCan::AccessDenied) do
-        delete "/api/v2/push_subscribers/#{@mine.id}/multi?ids=#{@mine.id},#{@theirs.id}", headers: @headers
-      end
+      delete "/api/v2/push_subscribers/#{@mine.id}/multi?ids=#{@mine.id},#{@theirs.id}", headers: @headers
+      assert_response :forbidden
     end
     assert_equal 2, PushSubscriber.where(id: [@mine.id, @theirs.id]).count
   end

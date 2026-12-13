@@ -13,7 +13,7 @@ class ApiExceptionManagementTest < ActiveSupport::TestCase
   # handlers are production-only"). Api::V2/V3::ApplicationController already loaded in this
   # test process with production? false, so we verify the registration in isolation instead,
   # by including the concern into a fresh class with Rails.env stubbed production first.
-  test "rescue_from registration (Rails.env.production?): registers ActiveRecord::RecordNotDestroyed alongside RecordInvalid, both handled by invalid!" do
+  test "MDA-127 rescue_from registration (Rails.env.production?): registers ActiveRecord::RecordNotDestroyed alongside RecordInvalid, both handled by invalid!" do
     klass = production_controller_class
     registrations = klass.rescue_handlers.select { |name, _| name.start_with?("ActiveRecord::Record") }.to_h
 
@@ -41,12 +41,12 @@ class ApiExceptionManagementTest < ActiveSupport::TestCase
     "ActiveRecord::RecordNotFound" => [-> { ActiveRecord::RecordNotFound.new }, :not_found!],
     "ActiveRecord::StaleObjectError" => [-> { ActiveRecord::StaleObjectError.new }, :stale!]
   }.each do |name, (build, expected)|
-    test "rescue_from dispatch precedence (Rails.env.production?): routes #{name} to #{expected}, not the StandardError catch-all" do
+    test "MDA-127 rescue_from dispatch precedence (Rails.env.production?): routes #{name} to #{expected}, not the StandardError catch-all" do
       assert_equal expected, selected_handler(build.call)
     end
   end
 
-  test "rescue_from dispatch precedence (Rails.env.production?): routes RecordInvalid and RecordNotDestroyed to invalid!" do
+  test "MDA-127 rescue_from dispatch precedence (Rails.env.production?): routes RecordInvalid and RecordNotDestroyed to invalid!" do
     assert_equal :invalid!, selected_handler(ActiveRecord::RecordInvalid.new(record))
     assert_equal :invalid!, selected_handler(ActiveRecord::RecordNotDestroyed.new("blocked", record))
   end
@@ -55,7 +55,7 @@ class ApiExceptionManagementTest < ActiveSupport::TestCase
   # which takes keywords only, so the handler itself raised ArgumentError when reached.
   # It was routed to invalid!, which reads exception.record: RecordNotUnique has none, so
   # the handler itself raised NoMethodError and every unique-index violation answered 500.
-  test "rescue_from dispatch precedence (Rails.env.production?): handles RecordNotUnique with 422, without leaking the database error" do
+  test "MDA-127 rescue_from dispatch precedence (Rails.env.production?): handles RecordNotUnique with 422, without leaking the database error" do
     exception = ActiveRecord::RecordNotUnique.new(
       'PG::UniqueViolation: ERROR:  duplicate key value violates unique constraint "index_roles_on_name"'
     )
@@ -71,7 +71,7 @@ class ApiExceptionManagementTest < ActiveSupport::TestCase
     refute_includes rendered[:json][:error], "index_roles_on_name"
   end
 
-  test "rescue_from dispatch precedence (Rails.env.production?): handles EndpointValidationError without the handler itself crashing" do
+  test "MDA-127 rescue_from dispatch precedence (Rails.env.production?): handles EndpointValidationError without the handler itself crashing" do
     exception = EndpointValidationError.new("verb not allowed")
     assert_equal :endpoint_invalid!, selected_handler(exception)
 
@@ -86,11 +86,11 @@ class ApiExceptionManagementTest < ActiveSupport::TestCase
   # A NoMethodError is a code bug, not a missing resource: answering 404 would disguise it
   # as "not found". It was mapped to not_found!, but that mapping was dead code while the
   # catch-all shadowed it (so production always answered 500); keep 500.
-  test "rescue_from dispatch precedence (Rails.env.production?): routes NoMethodError to fivehundred! (a code bug is not a missing resource)" do
+  test "MDA-127 rescue_from dispatch precedence (Rails.env.production?): routes NoMethodError to fivehundred! (a code bug is not a missing resource)" do
     assert_equal :fivehundred!, selected_handler(NoMethodError.new("undefined method"))
   end
 
-  test "rescue_from dispatch precedence (Rails.env.production?): still routes any other StandardError to fivehundred!" do
+  test "MDA-127 rescue_from dispatch precedence (Rails.env.production?): still routes any other StandardError to fivehundred!" do
     assert_equal :fivehundred!, selected_handler(RuntimeError.new("boom"))
   end
 
@@ -116,7 +116,7 @@ class ApiExceptionManagementTest < ActiveSupport::TestCase
     @invalid_record ||= Role.new.tap { |role| role.errors.add(:base, "cannot delete: has dependent records") }
   end
 
-  test "#invalid! (the handler shared by RecordInvalid and RecordNotDestroyed) responds 422 with the record's error messages for a RecordNotDestroyed exception" do
+  test "MDA-127 #invalid! (the handler shared by RecordInvalid and RecordNotDestroyed) responds 422 with the record's error messages for a RecordNotDestroyed exception" do
     exception = ActiveRecord::RecordNotDestroyed.new("blocked", invalid_record)
 
     handler.send(:invalid!, exception)
@@ -125,7 +125,7 @@ class ApiExceptionManagementTest < ActiveSupport::TestCase
     assert_includes handler.rendered[:json][:error], "cannot delete: has dependent records"
   end
 
-  test "#invalid! (the handler shared by RecordInvalid and RecordNotDestroyed) responds 422 with the record's error messages for a RecordInvalid exception (existing behaviour, unchanged)" do
+  test "MDA-127 #invalid! (the handler shared by RecordInvalid and RecordNotDestroyed) responds 422 with the record's error messages for a RecordInvalid exception (existing behaviour, unchanged)" do
     exception = ActiveRecord::RecordInvalid.new(invalid_record)
 
     handler.send(:invalid!, exception)

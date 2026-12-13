@@ -73,7 +73,7 @@ Tests run on PostgreSQL only, never SQLite, minitest only (no RSpec since 3.24.0
 - User SQL (`raw/sql`) goes only through `SafeSqlExecutor`: never `connection.execute` it, never return PostgreSQL's message (host ADR 0048); it runs as the `thecore_raw` role, whose grants `rails thecore:db:raw_grants` rebuilds after every `thecore:db:seed`. Sole exception: the opt-in `RAW_SQL_ENFORCE=false` fallback, which reruns a rejected query the old way.
 - `info/settings` never returns a Secret setting's value (`null`, `ThecoreSettings::Setting.secret_key?`): never add an endpoint that returns `raw` of a secret.
 - v2 index on an empty collection answers 404 with `[]` (unless `always_ok=true`): a contract, don't change it.
-- `ApiExceptionManagement` handlers are production-only; the `StandardError` catch-all is declared **first**. Never map `NoMethodError`.
+- `ApiExceptionManagement` handlers answer in every environment but development (3.25.0); the `StandardError` catch-all is declared **first**; a 500 is always `{"error":"Internal server error","request_id":...}` (the message only logged). Never map `NoMethodError`.
 - `append_migrations` compares roots with `==`, never `.match`.
 - **Never add host-app models or tables to the dummy app**; regenerate its schema from the dependency chain.
 - Secret scanning push protection: if it fires on a real secret, remove it and rotate; never bypass it.
