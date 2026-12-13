@@ -48,7 +48,7 @@ module Api
       end
 
       def timeout
-        ENV.fetch("SESSION_TIMEOUT_IN_MINUTES", 31).to_i.minutes
+        JsonWebToken.session_minutes.minutes
       end
 
       private

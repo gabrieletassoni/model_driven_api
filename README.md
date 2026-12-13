@@ -80,13 +80,15 @@ Response body: User JSON. Response header: `Token: <jwt>`.
 
 Every subsequent authenticated request returns a fresh `Token` header (sliding expiration). Clients must read this header and store the new token on every response.
 
-Token expiry is controlled by the `SESSION_TIMEOUT_IN_MINUTES` env var (default: 31 minutes).
+Token expiry is controlled by the `SESSION_TIMEOUT_IN_MINUTES` env var (default: 31 minutes; an invalid value falls back to 31). Every token carries `exp`.
 
 A locked user (`users.locked`) gets the same answer as a wrong password, and a token issued before the lock answers `401` and is not renewed.
 
-When `ALLOW_MULTISESSIONS=false`, each login invalidates all previous tokens for the user (stored in the `used_tokens` table).
+When `ALLOW_MULTISESSIONS=false`, each login invalidates all previous tokens for the user (stored in the `used_tokens` table), and each renewal invalidates the token just used: always send the latest `Token`.
 
 ### Bearer token usage (v2 and v3)
+
+A user's JWT is accepted **only** as `Authorization: Bearer <jwt>` (3.25.0): a bare token or another scheme answers `401`.
 
 ```http
 GET /api/v2/items

@@ -21,7 +21,7 @@ class ApiOauthRoutesTest < ActionDispatch::IntegrationTest
   end
 
   %w[v2 v3].each do |version|
-    test "has no token exchange at POST /api/#{version}/auth/jwt: 404" do
+    test "MDA-023 has no token exchange at POST /api/#{version}/auth/jwt: 404" do
       with_oauth_provider do
         route = route_for(:post, "/api/#{version}/auth/jwt")
         refute route && route[:action] == "exchange_token", "expected no exchange_token route, got #{route.inspect}"

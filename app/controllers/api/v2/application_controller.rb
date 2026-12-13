@@ -206,24 +206,33 @@ class Api::V2::ApplicationController < ActionController::API
     return if authenticated_subject_on_info_action?
 
     @current_user = nil
-    Settings.ns(:security).allowed_authorization_headers.split(",").each do |header|
-      # puts "Found header #{header}: #{request.headers[header]}"
-      check_authorization("Authorize#{header}".constantize.call(request)) unless @current_user
+    authorization_commands.each do |command|
+      check_authorization(command.call(request)) unless @current_user
     end
 
-    Rails.logger.debug("Checking for authorization with AuthorizeApiRequest if current_user not already present -> current_user: #{@current_user}")
-
-    check_authorization AuthorizeApiRequest.call(request) unless @current_user
+    jwt = AuthorizeApiRequest.call(request) unless @current_user
+    check_authorization(jwt) if jwt
     unless @current_user
       return if refused_subject_session?
       return unauthenticated!(OpenStruct.new({message: @auth_errors}))
     end
 
-    current_user = @current_user
     params[:current_user_id] = @current_user.id
-    # Now every time the user fires off a successful GET request,
-    # a new token is generated and passed to them, and the clock resets.
-    response.set_header("Token", JsonWebToken.encode(user_id: current_user.id))
+    # Sliding renewal (MDA-007): every authenticated answer carries a new token and the clock resets.
+    response.set_header("Token", JsonWebToken.renew(@current_user.id, jwt&.token))
+  end
+
+  # The Authorize<Header> commands named in security.allowed_authorization_headers (MDA-019): each
+  # name stripped, blanks skipped, a name without a command logged and skipped (never a 500).
+  def authorization_commands
+    Settings.ns(:security).allowed_authorization_headers.to_s.split(",").filter_map do |name|
+      name = name.strip
+      next if name.empty?
+
+      "Authorize#{name}".safe_constantize.tap do |command|
+        Rails.logger.warn("[model_driven_api] allowed_authorization_headers: no Authorize#{name} command, skipped") unless command
+      end
+    end
   end
 
   # The actions using @record check it against the caller's abilities (`authorize! action, @record`).

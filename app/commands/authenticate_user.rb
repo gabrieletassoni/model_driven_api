@@ -16,13 +16,8 @@ class AuthenticateUser
     
     def call
         current_u = api_user
-        if !current_u.blank? && result = JsonWebToken.encode(user_id: current_u.id)
-            # The token is created and the api_user exists => Invalidating all the previous tokens
-            # Since this is a new login and I don't care from where it comes, new logins always
-            # Invalidate older tokens
-            UsedToken.where(user_id: current_u.id).update(is_valid: false) if ENV["ALLOW_MULTISESSIONS"] == "false"
-            return {jwt: result, user: current_u}
-        end
+        # A new login retires the user's earlier tokens in single session (MDA-016, #10).
+        return {jwt: JsonWebToken.start_session(current_u.id), user: current_u} if current_u.present?
         nil
     end
     

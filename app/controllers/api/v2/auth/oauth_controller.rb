@@ -1,37 +1,30 @@
 module Api::V2::Auth
   class OauthController < ActionController::API
-    # L'identità arriva solo da request.env['omniauth.auth'], che il middleware OmniAuth imposta
-    # dopo aver verificato il login col provider; mai dai parametri della richiesta, che chiunque
-    # può inviare (fino alla 3.12.1 bastava una POST con email= per avere il JWT di quell'utente).
+    # OmniAuth strategy names that the web callback (thecore_auth_commons) stores under another
+    # provider name: the API must use the same one, or a user linked on the web is not found (#13).
+    PROVIDER_NAMES = {"google_oauth2" => "google"}.freeze
+
+    # The identity comes only from request.env['omniauth.auth'], which OmniAuth sets after verifying
+    # the login with the provider; never from request parameters, which anyone can send (until
+    # 3.12.1 a POST with email= was enough to get that user's JWT).
     def callback
-      auth = request.env['omniauth.auth']
-      info = auth&.info
-      user = info && ThecoreAuthCommons.check_user(info.email,
-                                                   info.first_name.presence || info.name,
-                                                   info.last_name,
-                                                   auth.provider)
+      auth = request.env["omniauth.auth"]
+      user = auth&.info && ThecoreAuthCommons.check_user(auth.info.email,
+        auth.info.first_name.presence || auth.info.name,
+        auth.info.last_name,
+        PROVIDER_NAMES.fetch(auth.provider.to_s, auth.provider.to_s),
+        uid: auth.uid)
 
       # A locked user gets the same answer as an unknown one (private ticket 6051).
-      unless user&.active_for_authentication?
-        render json: { error: "User not registered" }, status: :unauthorized
-        return
-      end
+      return render(json: {error: "User not registered"}, status: :unauthorized) unless user&.active_for_authentication?
 
-      token = JsonWebToken.encode(user_id: user.id)
-
-      if ENV["ALLOW_MULTISESSIONS"] == "false"
-        UsedToken.where(user_id: user.id).update_all(is_valid: false)
-        UsedToken.create!(token: token, user_id: user.id)
-      end
-
-      # redirect_url = "#{ENV['FRONTEND_URL']}?token=#{token}"
-      # redirect_to redirect_url
-      response.set_header("Token", JsonWebToken.encode(user_id: user.id))
-      render json: user, status: :ok
+      # One token, the login's body (MDA-020, MDA-021).
+      response.set_header("Token", JsonWebToken.start_session(user.id))
+      render json: user.to_json(User.json_attrs), status: :ok
     end
 
     def failure
-      render json: { error: "OAuth authentication failed" }, status: :unauthorized
+      render json: {error: "OAuth authentication failed"}, status: :unauthorized
     end
   end
 end
