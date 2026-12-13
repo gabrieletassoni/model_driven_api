@@ -70,7 +70,7 @@ class ApiRawSqlGrantsTest < ActionDispatch::IntegrationTest
 
   test "MDA-095 GET info/raw_sql is documented in the v2 and v3 OpenAPI specs" do
     %w[v2 v3].each do |version|
-      get "/api/#{version}/info/openapi"
+      get "/api/#{version}/info/openapi", headers: auth_headers_for(@user)
       assert_equal [{"bearerAuth" => []}], body["paths"]["/info/raw_sql"]["get"]["security"]
     end
   end

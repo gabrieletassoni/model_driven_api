@@ -59,7 +59,7 @@ class DefaultJsonAttrsInfoEndpointsTest < ActionDispatch::IntegrationTest
     RoleUser.create!(role: @role, user: @user)
   end
 
-  test "/schema includes the default-only model, with its columns introspected" do
+  test "MDA-102 /schema includes the default-only model, with its columns introspected" do
     get "/api/v2/info/schema", headers: @headers
     assert_response :ok
 
@@ -71,7 +71,7 @@ class DefaultJsonAttrsInfoEndpointsTest < ActionDispatch::IntegrationTest
     assert_equal Array(RoleUser.json_attrs[:methods]).map(&:to_s).presence, json["role_users"]["methods"]
   end
 
-  test "/dsl exposes the resolved default json_attrs for the default-only model -- not nil" do
+  test "MDA-103 /dsl exposes the resolved default json_attrs for the default-only model -- not nil" do
     get "/api/v2/info/dsl", headers: @headers
     assert_response :ok
 
@@ -81,7 +81,7 @@ class DefaultJsonAttrsInfoEndpointsTest < ActionDispatch::IntegrationTest
     assert_equal [], json["role_users"]["except"]
   end
 
-  test "/dsl still exposes Role's customized json_attrs unaffected by the default" do
+  test "MDA-103 /dsl still exposes Role's customized json_attrs unaffected by the default" do
     get "/api/v2/info/dsl", headers: @headers
     json = JSON.parse(response.body)
 
