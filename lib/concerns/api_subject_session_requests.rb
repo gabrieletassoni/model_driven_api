@@ -28,9 +28,11 @@ module ApiSubjectSessionRequests
     headers.slice(*ENDPOINT_RESPONSE_HEADERS).each { |name, value| response.set_header(name, value) }
   end
 
+  # Also the caller's id: authentication sets it, so a public action never sees a client's (MDA-062).
   def drop_client_supplied_session_params
     params.delete(:response_headers)
     params.delete(Api::SubjectSession.id_param)
+    params.delete(:current_user_id)
   end
 
   def subject_custom_action?
@@ -95,7 +97,7 @@ module ApiSubjectSessionRequests
     rescue Api::ModelResolver::NotFound
       nil
     end
-    action = params[:do].presence || params[:action_name].presence
+    action = Api::CustomActionDispatcher.name(params, request)
     return Api::CustomActionDispatcher.action?(model, action.to_s) if action
 
     !model.nil?

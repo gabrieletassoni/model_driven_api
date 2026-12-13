@@ -19,38 +19,38 @@ class NonCrudEndpointsRegistryTest < ActiveSupport::TestCase
     @unstub.call
   end
 
-  test 'registers public actions by endpoint model name' do
+  test 'MDA-072 registers public actions by endpoint model name' do
     assert_equal true, NonCrudEndpoints.public_action?('Probe', 'open')
     assert_equal false, NonCrudEndpoints.public_action?('Probe', :other)
     assert_equal false, NonCrudEndpoints.public_action?('Missing', 'open')
   end
 
-  test 'makes subject and subject login actions public too' do
+  test 'MDA-072 makes subject and subject login actions public too' do
     assert_equal true, NonCrudEndpoints.public_action?('Probe', 'mine')
     assert_equal true, NonCrudEndpoints.public_action?('Probe', 'sign_in')
   end
 
-  test 'tells subject actions from subject login actions' do
+  test 'MDA-072 tells subject actions from subject login actions' do
     assert_equal true, NonCrudEndpoints.subject_action?('Probe', 'mine')
     assert_equal false, NonCrudEndpoints.subject_action?('Probe', 'sign_in')
     assert_equal true, NonCrudEndpoints.subject_login_action?('Probe', 'sign_in')
     assert_equal false, NonCrudEndpoints.subject_login_action?('Probe', 'mine')
   end
 
-  test 'counts both kinds as subject-facing, and nothing else' do
+  test 'MDA-072 counts both kinds as subject-facing, and nothing else' do
     assert_equal true, NonCrudEndpoints.subject_facing_action?('Probe', 'mine')
     assert_equal true, NonCrudEndpoints.subject_facing_action?('Probe', 'sign_in')
     assert_equal false, NonCrudEndpoints.subject_facing_action?('Probe', 'open')
   end
 
-  test 'forgets every registration of an action' do
+  test 'MDA-072 forgets every registration of an action' do
     Endpoints::Probe.forget_subject_action :mine
 
     assert_equal false, NonCrudEndpoints.subject_action?('Probe', 'mine')
     assert_equal false, NonCrudEndpoints.public_action?('Probe', 'mine')
   end
 
-  test 'keeps the registration helpers private' do
+  test 'MDA-072 keeps the registration helpers private' do
     assert_raises(NoMethodError) { NonCrudEndpoints.register({}, :x) }
     assert_raises(NoMethodError) { NonCrudEndpoints.registered?({}, 'Probe', :x) }
   end

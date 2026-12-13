@@ -10,7 +10,7 @@ module Api
     include SubjectSessionProbe
 
     %w[v2 v3].each do |api_version|
-      test "on #{api_version} runs a subject action with the token's subject id and renews the token" do
+      test "MDA-066 on #{api_version} runs a subject action with the token's subject id and renews the token" do
         token = Api::SubjectSession.issue(@subject_role)
 
         travel 10.minutes do
@@ -25,7 +25,7 @@ module Api
       end
     end
 
-    test 'drops the subject id a client sends' do
+    test 'MDA-066 drops the subject id a client sends' do
       other = Role.create!(name: "other-#{SecureRandom.hex(3)}")
 
       get probe_path, params: { current_role_id: other.id }, headers: bearer(Api::SubjectSession.issue(@subject_role))
@@ -33,7 +33,7 @@ module Api
       assert_equal @subject_role.id, response.parsed_body['id']
     end
 
-    test 'lets an endpoint set only the Token response header, never the client' do
+    test 'MDA-065 lets an endpoint set only the Token response header, never the client' do
       post login_path, params: { name: @subject_role.name, response_headers: { 'X-Forged' => '1' } }, as: :json
 
       assert_response :ok
@@ -46,7 +46,7 @@ module Api
       assert_nil response.headers['Token']
     end
 
-    test 'puts Access-Control-Allow-Headers on subject-facing answers, refusals included' do
+    test 'MDA-067 puts Access-Control-Allow-Headers on subject-facing answers, refusals included' do
       allow_headers = 'Authorization, Content-Type'
 
       get probe_path
@@ -60,7 +60,7 @@ module Api
       assert_nil response.headers['Access-Control-Allow-Headers']
     end
 
-    test 'keeps subject actions closed while subject sessions are not configured' do
+    test 'MDA-068 keeps subject actions closed while subject sessions are not configured' do
       token = Api::SubjectSession.issue(@subject_role)
       Api::SubjectSession.finder = nil
 
@@ -68,7 +68,7 @@ module Api
       assert_response :unauthorized
     end
 
-    test 'treats a custom action of a model without an Endpoints class as neither public nor subject-facing' do
+    test 'MDA-072 treats a custom action of a model without an Endpoints class as neither public nor subject-facing' do
       get '/api/v2/users/custom_action/whoami', headers: bearer(Api::SubjectSession.issue(@subject_role))
 
       assert_response :not_found

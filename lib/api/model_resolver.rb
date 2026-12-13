@@ -4,7 +4,7 @@ module Api
 
     # Resolve model from params, controller_path, or controller_name.
     # Returns nil when no class can be resolved (info/utility controllers use this path).
-    # Raises NotFound when a class is resolved but is not a concrete ActiveRecord model (and not TestApi).
+    # Raises NotFound when a class is resolved but is not a concrete ActiveRecord model.
     #
     # The names come from the request path, so a resolved class is only ever inspected, never
     # instantiated: checking a model with `.new` used to run the constructor of any class the
@@ -16,7 +16,7 @@ module Api
         controller_path,
         controller_name
       ].lazy.filter_map { |name| name.to_s.classify.safe_constantize }.first
-      raise NotFound if model && model != TestApi && !model?(model)
+      raise NotFound if model && !model?(model)
 
       model
     end

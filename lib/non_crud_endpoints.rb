@@ -88,41 +88,25 @@ class NonCrudEndpoints
     definitions[self.class.name][m.to_sym] ||= {}
     @definition = definitions[self.class.name][m.to_sym].with_indifferent_access
 
-    # self.send(m, { explain: true }) rescue []
-    validate_request(params)
     @result = send(m, params)
   end
 
-  # Placeholder for checking +params+ against the action's OpenAPI @definition: it validates
-  # nothing yet, so every request reaches the action (as it always did).
-  def validate_request(params)
+  # Whether +name+ is an action of this endpoint (MDA-064): a public method the endpoint class, an
+  # endpoint superclass or a module they include defines; never one of NonCrudEndpoints, Object,
+  # Kernel or Active Support (to_json, result=, instance_variables...).
+  def self.action?(name)
+    name = name.to_s.to_sym
+    return false unless public_method_defined?(name)
+
+    owner = instance_method(name).owner
+    ancestors.index(owner) < ancestors.index(NonCrudEndpoints)
   end
 
-  # The OpenAPI description of an action, called in the class body (`self.desc ...`): public, as
-  # it always was (a `private` above a `def self.` never applied to it).
+  # The OpenAPI description of an action, called in the class body (`self.desc ...`). Documentation
+  # only (MDA-073): nothing validates a request against it.
   def self.desc(endpoint, key, definition)
     definitions[endpoint] ||= {}
     definitions[endpoint][key] = definition
   end
 
-  private
-
-  def get_type(type)
-    case type
-    when String
-      :string
-    when Integer
-      :integer
-    when Float
-      :number
-    when TrueClass, FalseClass
-      :boolean
-    when Array
-      :array
-    when Hash
-      :object
-    else
-      :undefined
-    end
-  end
 end

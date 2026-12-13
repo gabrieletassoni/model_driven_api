@@ -10,7 +10,7 @@ module Api
   class SubjectSessionRefusalsTest < ActionDispatch::IntegrationTest
     include SubjectSessionProbe
 
-    test "answers 401 without a token, with an expired one or with a User's JWT, and renews nothing" do
+    test "MDA-066 answers 401 without a token, with an expired one or with a User's JWT, and renews nothing" do
       expired = Api::SubjectSession.issue(@subject_role)
       user_jwt = JsonWebToken.encode(user_id: create_user.id)
 
@@ -25,7 +25,7 @@ module Api
       end
     end
 
-    test 'never authenticates a subject token as a User: 403 on what exists for Users, renewing nothing' do
+    test 'MDA-071 never authenticates a subject token as a User: 403 on what exists for Users, renewing nothing' do
       token = Api::SubjectSession.issue(@subject_role)
 
       ['/api/v2/roles', '/api/v2/info/heartbeat', '/api/v2/roles/custom_action/user_only',
@@ -39,7 +39,7 @@ module Api
 
     # A valid subject session must not look expired to its client (model_driven_api#12): a path that
     # serves nothing answers 404, so a frontend can tell it from a session to renew.
-    test 'answers 404 to a valid subject session on a path that serves nothing' do
+    test 'MDA-071 answers 404 to a valid subject session on a path that serves nothing' do
       token = Api::SubjectSession.issue(@subject_role)
 
       ['/api/v2/roles/custom_action/no_such_action', '/api/v2/no_such_models/custom_action/whoami',
@@ -51,7 +51,7 @@ module Api
       end
     end
 
-    test 'still answers 401 to an expired or forged subject token on a path that serves nothing' do
+    test 'MDA-071 still answers 401 to an expired or forged subject token on a path that serves nothing' do
       token = Api::SubjectSession.issue(@subject_role)
 
       travel(Api::SubjectSession.timeout + 1.minute) do
@@ -63,7 +63,7 @@ module Api
       assert_response :unauthorized
     end
 
-    test 'info/ntp answers a subject session and renews its token, on v2 and v3' do
+    test 'MDA-070 info/ntp answers a subject session and renews its token, on v2 and v3' do
       %w[v2 v3].each do |api_version|
         get "/api/#{api_version}/info/ntp", headers: bearer(Api::SubjectSession.issue(@subject_role))
 
@@ -73,7 +73,7 @@ module Api
       end
     end
 
-    test 'info/ntp still answers Users, and refuses an expired subject token' do
+    test 'MDA-070 info/ntp still answers Users, and refuses an expired subject token' do
       user = create_user
       get '/api/v2/info/ntp', headers: auth_headers_for(user)
       assert_response :ok
@@ -86,7 +86,7 @@ module Api
       end
     end
 
-    test 'info/ntp does not open the other info endpoints to a subject' do
+    test 'MDA-070 info/ntp does not open the other info endpoints to a subject' do
       get '/api/v2/info/heartbeat', headers: bearer(Api::SubjectSession.issue(@subject_role))
       assert_response :forbidden
     end
