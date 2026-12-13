@@ -67,7 +67,8 @@ Tests run on PostgreSQL only, never SQLite, minitest only (no RSpec since 3.24.0
 - `SerializerFactory` uses `send`, not `public_send`, for `methods:`, and caches serializers per class until restart.
 - OpenAPI paths live in `Api::OpenApi::V2/V3`, not in the info controllers.
 - `extract_model` never instantiates the class named by the request path.
-- Public custom actions (`public_action`) skip JWT and CanCan; `params[:current_user_id]` is nil there.
+- A user's JWT is read only from `Authorization: Bearer <jwt>` (3.25.0); machine tokens only through the `Authorize<Header>` commands.
+- Public custom actions (`public_action`) skip JWT and CanCan; `params[:current_user_id]` is nil there (a client's value is dropped). Other custom actions get CanCan's `authorize! :<action>` only when `security.authorize_custom_actions` is on (default off, 3.25.0); an action is a method the endpoint class or its modules define, never an inherited `Object`/`NonCrudEndpoints` one.
 - Subject sessions (ADR 0007, `docs/agents/custom-actions.md`): a non-User subject's token (`Api::SubjectSession`) is signed with its own derived key and must never authenticate as a User, nor a User's JWT as a subject; subject actions take the subject id only from the token (client value dropped); endpoints may set only the `Token` response header.
 - Custom-action and v3 raw SQL responses are plain JSON, never JSON:API envelopes.
 - User SQL (`raw/sql`) goes only through `SafeSqlExecutor`: never `connection.execute` it, never return PostgreSQL's message (host ADR 0048); it runs as the `thecore_raw` role, whose grants `rails thecore:db:raw_grants` rebuilds after every `thecore:db:seed`. Reduced protection fails closed (`protection_reduced`) unless `RAW_SQL_ALLOW_REDUCED=true`; the opt-in `RAW_SQL_ENFORCE=false` fallback reruns only parser/size rejections, as `thecore_raw` when protected, never `not_permitted` (3.25.0, #22).
