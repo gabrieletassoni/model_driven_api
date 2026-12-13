@@ -77,8 +77,9 @@ module ApiExceptionManagement
         # the request id the client gets back to quote it (MDA-128, #25).
         def fivehundred! exception = StandardError.new
             request_id = respond_to?(:request) ? request&.request_id : nil
-            Rails.logger.error("[model_driven_api] 500 request_id=#{request_id} #{exception.class}: #{exception.message}")
-            render json: {error: "Internal server error", request_id: request_id}, status: 500
+            Rails.logger.error("[model_driven_api] 500 request_id=#{request_id} " \
+                               "#{exception.class}: #{exception.message}")
+            render json: {error: "Internal server error", request_id: request_id}, status: :internal_server_error
         end
         
         def api_error(status: 501, errors: [])

@@ -91,7 +91,8 @@ class ApiRecordLevelAuthorizationTest < ActionDispatch::IntegrationTest
   test "v2 update_multi and destroy_multi refuses, changing nothing, when one of the records is not allowed" do
     without_exception_rendering do
       put "/api/v2/push_subscribers/#{@mine.id}/multi",
-        params: {ids: "#{@mine.id},#{@theirs.id}", push_subscriber: {user_agent: "changed"}}.to_json, headers: @headers.merge("Content-Type" => "application/json")
+        params: {ids: "#{@mine.id},#{@theirs.id}", push_subscriber: {user_agent: "changed"}}.to_json,
+        headers: @headers.merge("Content-Type" => "application/json")
       assert_response :forbidden
     end
     assert_equal ["Mozilla/5.0 TestBrowser"] * 2, [@mine.reload.user_agent, @theirs.reload.user_agent]
@@ -99,7 +100,8 @@ class ApiRecordLevelAuthorizationTest < ActionDispatch::IntegrationTest
 
   test "v2 update_multi and destroy_multi updates the records when all of them are allowed" do
     put "/api/v2/push_subscribers/#{@mine.id}/multi",
-      params: {ids: @mine.id.to_s, push_subscriber: {user_agent: "changed"}}.to_json, headers: @headers.merge("Content-Type" => "application/json")
+      params: {ids: @mine.id.to_s, push_subscriber: {user_agent: "changed"}}.to_json,
+      headers: @headers.merge("Content-Type" => "application/json")
     assert_response :ok
     assert_equal "changed", @mine.reload.user_agent
   end

@@ -18,6 +18,7 @@ class AuthenticateUser
         current_u = api_user
         # A new login retires the user's earlier tokens in single session (MDA-016, #10).
         return {jwt: JsonWebToken.start_session(current_u.id), user: current_u} if current_u.present?
+
         nil
     end
     

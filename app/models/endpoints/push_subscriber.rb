@@ -118,8 +118,7 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
   # Only the recipient (the user of the message's subscriber) may acknowledge: to anyone else the
   # message does not exist (MDA-080, #21).
   def acknowledge(params)
-    message = PushMessage.joins(:push_subscriber)
-      .find_by(id: params[:push_message_id], push_subscribers: { user_id: params[:current_user_id] })
+    message = received_message(params)
     return [{ error: 'Message not found' }, 404] unless message
 
     now = Time.current
@@ -134,6 +133,11 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
 
   private
 
+  def received_message(params)
+    PushMessage.joins(:push_subscriber)
+               .find_by(id: params[:push_message_id], push_subscribers: { user_id: params[:current_user_id] })
+  end
+
   def caller_can?(params, action)
     user = User.find_by(id: params[:current_user_id])
     user.present? && ::Ability.new(user).can?(action, PushMessage)
@@ -141,7 +145,8 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
 
   # The exception is logged with the request id, never answered (MDA-081).
   def push_failed(error, params)
-    Rails.logger.error("[model_driven_api] push failed request_id=#{params[:request_id]} #{error.class}: #{error.message}")
+    Rails.logger.error("[model_driven_api] push failed request_id=#{params[:request_id]} " \
+                       "#{error.class}: #{error.message}")
     [{ error: 'Push could not be sent' }, 500]
   end
 
@@ -150,11 +155,7 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
     return [{ error: 'Subscriber not found' }, 404] unless subscriber
 
     message = subscriber.push_messages.build(
-      title: params[:title],
-      body: params[:body],
-      url: params[:url],
-      icon: params[:icon],
-      sender_user_id: params[:current_user_id]
+      params.slice(:title, :body, :url, :icon).merge(sender_user_id: params[:current_user_id])
     )
     return [{ error: message.errors.full_messages.join(', ') }, 422] unless message.save
 
