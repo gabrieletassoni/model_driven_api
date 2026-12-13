@@ -14,14 +14,14 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
     AuthenticateUser.call(email: @user.email, password: TestRecords::PASSWORD).result[:jwt]
   end
 
-  test "the registered decoder is model_driven_api's JsonWebToken.decode" do
+  test "MDA-024 the registered decoder is model_driven_api's JsonWebToken.decode" do
     token = JsonWebToken.encode(user_id: @user.id)
     JsonWebToken.stub(:decode, ->(t) { (t == token) ? {"user_id" => 42} : raise("refused") }) do
       assert_equal 42, ThecoreBackendCommons.decode_jwt(token)[:user_id]
     end
   end
 
-  test "single session: connects with a token still valid in used_tokens" do
+  test "MDA-025 single session: connects with a token still valid in used_tokens" do
     with_env("ALLOW_MULTISESSIONS" => "false") do
       login
       # A token issued after the last login (every authenticated REST response renews it this way).
@@ -30,15 +30,16 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
     end
   end
 
-  test "single session: refuses a token invalidated by a newer login" do
+  test "MDA-025 single session: refuses a token invalidated by a newer login" do
     with_env("ALLOW_MULTISESSIONS" => "false") do
       old_token = login
+      travel 1.second # a login in the same second would issue the same token
       login
       assert_reject_connection { connect "/cable", params: {token: old_token} }
     end
   end
 
-  test "accepts a token signed with SECRET_KEY_BASE_PREVIOUS while its window is open" do
+  test "MDA-025 accepts a token signed with SECRET_KEY_BASE_PREVIOUS while its window is open" do
     previous_key = "p" * 64
     with_env("SECRET_KEY_BASE_PREVIOUS" => previous_key, "SECRET_KEY_BASE_PREVIOUS_EXPIRES_AT" => 1.hour.from_now.utc.iso8601) do
       connect "/cable", params: {token: JWT.encode({user_id: @user.id, exp: 30.minutes.from_now.to_i}, previous_key)}

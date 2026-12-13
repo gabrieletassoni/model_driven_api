@@ -59,29 +59,29 @@ and its window come from thecore_devcontainer's `installation-secrets.sh`.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-001 | host contract | confirmed | existing, not id-named: `test/requests/api/v3/authentication_test.rb`, `test/requests/api/v2/locked_user_test.rb` |
-| MDA-002 | host contract | confirmed | existing, not id-named: `test/requests/api/v3/authentication_test.rb` |
-| MDA-003 | security | confirmed | existing, not id-named: `test/requests/api/v2/locked_user_test.rb`, `test/lib/concerns/api_exception_management_test.rb` |
-| MDA-004 | security | confirmed | existing, not id-named: `test/requests/api/v2/locked_user_test.rb` |
-| MDA-005 | external integrations | confirmed | existing, not id-named: `test/requests/api/v2/locked_user_test.rb` |
-| MDA-006 | other | disputed: [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15) | |
-| MDA-007 | host contract | confirmed | existing, not id-named: `test/requests/api/v2/secret_key_rotation_test.rb` |
-| MDA-008 | security | disputed: [#16](https://github.com/gabrieletassoni/model_driven_api/issues/16) | |
-| MDA-009 | security | confirmed | existing, not id-named: `test/requests/api/v3/roles_test.rb` |
-| MDA-010 | security | disputed: [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15) | |
-| MDA-011 | security | disputed: [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15) | |
-| MDA-012 | security | confirmed | existing, not id-named: `test/requests/api/v2/locked_user_test.rb` |
-| MDA-013 | other | disputed: [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15) | |
-| MDA-014 | security | confirmed | existing, not id-named: `test/lib/json_web_token_test.rb` |
-| MDA-015 | security | confirmed | existing, not id-named: `test/lib/json_web_token_test.rb`, `test/requests/api/v2/secret_key_rotation_test.rb` |
-| MDA-016 | security | disputed: [#10](https://github.com/gabrieletassoni/model_driven_api/issues/10) | |
-| MDA-017 | data integrity | disputed: [#10](https://github.com/gabrieletassoni/model_driven_api/issues/10) | |
-| MDA-018 | security | confirmed | |
-| MDA-019 | host contract | disputed: [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15) | |
-| MDA-020 | security | disputed: [#13](https://github.com/gabrieletassoni/model_driven_api/issues/13) | |
-| MDA-021 | security | disputed: [#13](https://github.com/gabrieletassoni/model_driven_api/issues/13) | |
-| MDA-022 | other | confirmed | |
-| MDA-023 | security | confirmed | existing, not id-named: `test/requests/api/oauth_routes_test.rb` |
+| MDA-001 | host contract | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-002 | host contract | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-003 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-004 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-005 | external integrations | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-006 | other | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-007 | host contract | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-008 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-009 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-010 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-011 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-012 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-013 | other | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-014 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-015 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-016 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-017 | data integrity | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-018 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-019 | host contract | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-020 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-021 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-022 | other | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-023 | security | confirmed | `test/requests/api/oauth_routes_test.rb` |
 
 **MDA-001 Login.** Given a user `user1@example.com` with password `password123`, when
 `POST /api/v2/authenticate` with `auth[email]` and `auth[password]`, then 200, a `Token` header with
@@ -106,18 +106,23 @@ authenticated by LDAP), when `POST /api/v2/authenticate`, then the same answer a
 logging in, then `Ldap::Authenticator.new(email:, password:).authenticate` (thecore_auth_commons) is
 asked, also with a blank email or password; the user it returns gets a token if active.
 
-**MDA-006 A body without `auth`.** *Today*: Given `POST /api/v2/authenticate` with `email` at the top level
-(no `auth` key), then `NoMethodError` (`undefined method '[]' for nil`): in production 500
-`{"error":"undefined method '[]' for nil"}`. *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): a body without `auth` (or `auth` not a hash) answers 400 `{"error":"auth[email] and auth[password] are required"}` in every environment.
+**MDA-006 A body without `auth`.** Given `POST /api/v2|v3/authenticate` whose body has no `auth` hash
+(`email` at the top level, `auth=x`, or the Vue autologin's `{"atoken": ...}`), then 400
+`{"error":"auth[email] and auth[password] are required"}` in every environment. Fixed in 3.25.0
+([#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): before it, `NoMethodError`, a 500 with `undefined method '[]' for nil`.
 
 **MDA-007 Sliding renewal.** Given any request authenticated as a User (JWT or a pluggable command),
 when it passes authentication, then the response carries `Token` with a new JWT for that user
 expiring `SESSION_TIMEOUT_IN_MINUTES` from now, and `params[:current_user_id]` is the user's id
 (whatever the client sent under that name).
 
-**MDA-008 Where the token is read.** *Today*: Given a valid JWT, when it is sent in `Authorization` as
-`Bearer <jwt>`, `Token <jwt>` or bare `<jwt>`, then all three authenticate (200): the last
-space-separated word is the token. A token in a query parameter is never read. *Intended* (maintainer, 2026-12-13, [#16](https://github.com/gabrieletassoni/model_driven_api/issues/16)): only `Authorization: Bearer <jwt>` authenticates a User's JWT, anything else 401; on hold: clients still send a bare user JWT (survey 2026-12-13, see the issue).
+**MDA-008 Only `Bearer` carries a user's JWT.** Given a valid JWT, when it is sent as
+`Authorization: Bearer <jwt>`, then it authenticates (200); as `Token <jwt>`, a bare `<jwt>`,
+`bearer <jwt>`, with two spaces or a trailing word, then 401 `{"error":"Token Invalid or Expired
+token"}` and no `Token` header. A token in a query parameter is never read as a JWT. Machine tokens
+read by an `Authorize<Header>` command (MDA-019, thecore-spot-overrides' `AuthorizeMachine2Machine`)
+are not affected. Fixed in 3.25.0 ([#16](https://github.com/gabrieletassoni/model_driven_api/issues/16), maintainer decision 2026-12-13 after the frontend
+survey): before it, the last space-separated word of the header was the token, whatever came before.
 
 **MDA-009 Refused tokens.** Given no `Authorization` header, then 401
 `{"error":"Token Missing token, Token Invalid or Expired token"}` with
@@ -125,20 +130,23 @@ space-separated word is the token. A token in a query parameter is never read. *
 another key, an `HS512` token signed with the right key, or an unsigned `alg: none` token, then 401
 `{"error":"Token Invalid or Expired token"}`; no `Token` header in either case.
 
-**MDA-010 A token without `exp`.** *Today*: Given an HS256 token signed with the app's key carrying
-`{user_id: 1}` and no `exp`, when it is sent, then 200: it never expires. *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): `exp` is required: a token without it answers 401 `{"error":"Token Invalid or Expired token"}`.
+**MDA-010 A token without `exp`.** Given an HS256 token signed with the app's key carrying
+`{user_id: 1}` and no `exp`, when it is sent, then 401 `{"error":"Token Invalid or Expired token"}`
+(`exp` is a required claim). Fixed in 3.25.0 ([#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): before it, such a token never expired.
 
-**MDA-011 The token of a deleted user.** *Today*: Given a valid JWT whose `user_id` no longer exists, when it
-is sent, then `ActiveRecord::RecordNotFound` is not caught by the command: in production 404
-`{"error":"Couldn't find User with 'id'=3"}` instead of 401. *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): 401 `{"error":"Token Invalid or Expired token"}`.
+**MDA-011 The token of a deleted user.** Given a valid JWT whose `user_id` no longer exists, when it
+is sent, then 401 `{"error":"Token Invalid or Expired token"}`, so the client logs in again. Fixed in
+3.25.0 ([#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): before it, 404 `{"error":"Couldn't find User with 'id'=3"}`.
 
 **MDA-012 A locked user's live token.** Given a JWT issued before the user was locked, when it is sent
 after the lock, then 401 `{"error":"Token Invalid or Expired token"}` and no `Token` header; while
 the user is unlocked the same token is served and renewed.
 
-**MDA-013 Session length.** *Today*: Given `SESSION_TIMEOUT_IN_MINUTES` unset, then tokens expire after 31
-minutes; given `"120"`, after 120; given a non-integer such as `"abc"` (`to_i` = 0), then every token
-is issued already expired (`exp` = now) and the login's token answers 401 at once. *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): a blank, non-integer or < 1 value falls back to 31 minutes with a warning.
+**MDA-013 Session length.** Given `SESSION_TIMEOUT_IN_MINUTES` unset, then tokens (User and subject
+ones) expire after 31 minutes; given `"120"`, after 120; given a blank, non-integer or < 1 value
+(`"abc"`, `"0"`, `" "`), then 31 and a warning naming `SESSION_TIMEOUT_IN_MINUTES` in the log. Fixed
+in 3.25.0 ([#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): before it, `to_i` made such a value 0 and every token was issued already
+expired.
 
 **MDA-014 Signing key and algorithm.** Tokens are HS256, signed with
 `Rails.application.credentials.secret_key_base`, else `ENV["SECRET_KEY_BASE"]`; only HS256 verifies
@@ -150,38 +158,44 @@ previous key arrives, then it is accepted (200) and renewed with the current key
 missing or unparsable window end (`"garbage"`), then 401. Only a bad signature falls back: an
 expired token stays expired.
 
-**MDA-016 Single session (`ALLOW_MULTISESSIONS="false"`).** *Today*: Given single session, then every encoded
+**MDA-016 Single session (`ALLOW_MULTISESSIONS="false"`).** Given single session, then every encoded
 token is stored in `used_tokens` (`is_valid: true`), a token absent from it or `is_valid: false` is
-refused (401), and a login sets every earlier token of that user `is_valid: false`, but
-the login invalidates its own token too, so the JWT returned by `POST /api/v2/authenticate` answers
-401 on first use; a token renewed later is valid until the next login. No deploy sets single
-session today. *Intended* (maintainer, 2026-12-13, [#10](https://github.com/gabrieletassoni/model_driven_api/issues/10)): the login invalidates the previous tokens before issuing its own, which works on first use.
+refused (401), and a login (password, LDAP or OAuth) retires every earlier token of that user before
+issuing its own, which works on first use. Fixed in 3.25.0 ([#10](https://github.com/gabrieletassoni/model_driven_api/issues/10)): before it, the login
+invalidated its own token too, so the JWT it returned answered 401 on first use.
 
-**MDA-017 Single session keeps every renewal.** *Today*: Given single session, then each authenticated
-response stores one more `used_tokens` row (probe: `[[1,false],[1,true],[2,true],[1,true]]` after a
-login and two renewals); nothing prunes them, and renewed tokens stay valid until the next login. *Intended* (maintainer, 2026-12-13, [#10](https://github.com/gabrieletassoni/model_driven_api/issues/10)): one live token per session: a renewal stores the new token, invalidates the one just used and deletes the user's invalid or expired rows.
+**MDA-017 Single session: one live token per session.** Given single session, when an authenticated
+request renews the token (MDA-007), then the new token is stored, the token just used becomes invalid,
+and the user's invalid rows and rows older than a session are deleted: after a login and two renewals
+`used_tokens` holds only the last token, valid. A client must send its requests with the latest
+token (two requests in flight with the same token: the second gets 401). Fixed in 3.25.0
+([#10](https://github.com/gabrieletassoni/model_driven_api/issues/10)): before it, every renewal added a row, nothing was pruned, and every renewed token
+stayed valid until the next login.
 
 **MDA-018 What turns single session on.** Only the exact string `"false"` does; unset, `"true"`,
 `"FALSE"` or `"0"` mean multiple sessions, and then nothing is stored in `used_tokens`.
 
-**MDA-019 Pluggable authorization headers.** *Today*: Given
+**MDA-019 Pluggable authorization headers.** Given
 `Settings.ns(:security).allowed_authorization_headers = "Machine2Machine"`, when a request arrives,
 then `AuthorizeMachine2Machine.call(request)` is asked first and its user, if any, is the caller
-(renewal as MDA-007); otherwise the JWT. The setting empty: JWT only. A name with a space
-(`" Bogus"`) raises `NameError` (`wrong constant name Authorize Bogus`) on every request: 500. *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): names stripped, blanks skipped, a name without an `Authorize<Name>` command logged and skipped (never raises).
+(renewal as MDA-007); otherwise the JWT. Each comma-separated name is stripped, blanks are skipped and
+a name without an `Authorize<Name>` command is logged (`AuthorizeBogus`) and skipped; the setting
+empty: JWT only. Tested with the Dummy app's `AuthorizeDummyMachine` (kind C stub). Fixed in 3.25.0
+([#15](https://github.com/gabrieletassoni/model_driven_api/issues/15)): before it, a name with a space raised `NameError` on every request (500).
 
-**MDA-020 OAuth callback.** *Today*: Given `ThecoreAuthCommons.oauth_vars?`, when OmniAuth completes and calls
+**MDA-020 OAuth callback.** Given `ThecoreAuthCommons.oauth_vars?`, when OmniAuth completes and calls
 `GET|POST /auth/:provider/callback` (or `/api/v2/auth/:provider/callback`), then the identity comes
-only from `request.env["omniauth.auth"]` (`check_user(email, first_name || name, last_name,
-auth.provider)`, no `uid:`, #13): an active user gets 200 with `render json: user` (Devise's default
-serializable hash, not `json_attrs`) and a `Token` header; no user, a refused one or a locked one gets
-401 `{"error":"User not registered"}`. Without the env vars the routes don't exist. *Intended* (maintainer, 2026-12-13, [#13](https://github.com/gabrieletassoni/model_driven_api/issues/13)): the identity is matched with `uid: auth.uid` and the web callback's provider names (thecore_auth_commons >= 3.16), and the body is the login's (`user.to_json(User.json_attrs)`).
+only from `request.env["omniauth.auth"]`: `check_user(email, first_name || name, last_name,
+<provider>, uid: auth.uid)` with the web callback's provider names (`google_oauth2` → `google`), so
+a user linked on the web is found by provider and uid; an active user gets 200 with the login's body
+(`user.to_json(User.json_attrs)`, MDA-001) and a `Token` header; no user, a refused one or a locked
+one gets 401 `{"error":"User not registered"}`. Without the env vars the routes don't exist. Fixed in
+3.25.0 ([#13](https://github.com/gabrieletassoni/model_driven_api/issues/13)): before it, the match was by email only with the strategy's provider name, and
+the body was Devise's default serializable hash.
 
-**MDA-021 OAuth callback in single session.** *Today*: Given `ALLOW_MULTISESSIONS="false"`, when the callback
-issues a token, then `JsonWebToken.encode` has already stored it, so the following
-`UsedToken.create!(token:)` hits the unique index on `token`: `RecordNotUnique`, 422
-`{"error":"A record with the same unique values already exists"}` in production (*read from the code*,
-not probed: the route needs the OAuth env vars at boot). *Intended* (maintainer, 2026-12-13, [#13](https://github.com/gabrieletassoni/model_driven_api/issues/13)): one token, no second `UsedToken.create!`: the callback answers 200 in single session.
+**MDA-021 OAuth callback in single session.** Given `ALLOW_MULTISESSIONS="false"`, when the callback
+succeeds, then it issues one token, stored valid, that works on the next request (200). Fixed in
+3.25.0 ([#13](https://github.com/gabrieletassoni/model_driven_api/issues/13)): before it, a second `UsedToken.create!` hit the unique index: 422.
 
 **MDA-022 OAuth failure and start.** `GET /api/v2/auth/failure` → 401
 `{"error":"OAuth authentication failed"}`; `/auth/failure` redirects there; `GET /api/v2/auth/:provider`
@@ -202,8 +216,8 @@ app's `app/channels/application_cable/` are real Action Cable classes.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-024 | host contract | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
-| MDA-025 | security | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
+| MDA-024 | host contract | confirmed | `test/channels/application_cable/connection_test.rb` |
+| MDA-025 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
 
 **MDA-024 The registered decoder.** Given the engine booted, then
 `ThecoreBackendCommons.jwt_decoder.call(token)` is `JsonWebToken.decode(token)`: a hash with
