@@ -39,8 +39,8 @@ and its sliding renewal; `JsonWebToken` (`lib/json_web_token.rb`); single sessio
 (`app/models/used_token.rb`, migrations `20210519145438_create_used_tokens.rb` and
 `20210528111450_rename_valid_to_is_valid_in_used_token.rb`, `has_many :used_tokens` from
 `ModelDrivenApiUser`); the OAuth callback (`app/controllers/api/v2/auth/oauth_controller.rb`, routes
-drawn only when `ThecoreAuthCommons.oauth_vars?`). Internal: `check_authorization`; the unused local
-`current_user = @current_user`. The failed-login limit on `/api/` is thecore_auth_commons' Rack
+drawn only when `ThecoreAuthCommons.oauth_vars?`). Internal: `check_authorization`,
+`authorization_commands`, `JsonWebToken.start_session`/`renew`/`session_minutes`. The failed-login limit on `/api/` is thecore_auth_commons' Rack
 middleware, not this gem's. Subject sessions are in [Custom actions and subject sessions](#custom-actions-and-subject-sessions).
 
 Callers: every frontend logs in with `POST /api/v2/authenticate` and reads the `Token` header
