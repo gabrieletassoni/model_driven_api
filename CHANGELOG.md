@@ -1,3 +1,72 @@
+## [3.25.0] - 2026-12-13
+
+Phase B of the ATOM test standard (gabrieletassoni/thecore#43): the behaviour inventory is confirmed
+(137 entries, every one covered by a test named after it), and the maintainer's decisions of 2026-12-13
+are implemented. Checked first against every frontend and machine client on Bancolini's GitLab
+(read-only survey) so that their calls keep working; the frontend developer documentation is
+thecore's `docs/REST_API.md`.
+
+### Changed: what a frontend or a host may notice
+- **A user's JWT is accepted only as `Authorization: Bearer <jwt>`** (#16): a bare token or another
+  scheme answers 401. Machine tokens (`AuthorizeMachine2Machine`, any `allowed_authorization_headers`
+  command) are not affected.
+- **Login** (#15): a body without the `auth` hash answers 400 `auth[email] and auth[password] are
+  required` (was a 500); a token without `exp` and the token of a deleted user answer 401 (the latter
+  was a 404); a non-integer `SESSION_TIMEOUT_IN_MINUTES` falls back to 31 with a warning;
+  `allowed_authorization_headers` names are stripped and an unknown one is skipped (was a 500 on
+  every request).
+- **Single session** (`ALLOW_MULTISESSIONS=false`, #10): the login's own token works (it answered
+  401); one live token per session, renewals retire the token used, old rows pruned.
+- **OAuth callback** (#13): matches provider and uid with the web callback's provider names
+  (thecore_auth_commons >= 3.16.0, now the gemspec floor) and answers the login's body; one token in
+  single session (was a 422).
+- **Errors** (#25): the handlers answer in every environment but development; a 500 is
+  `{"error":"Internal server error","request_id":...}` (the message only logged); a foreign-key
+  violation is 422 `The record is still referenced`; `not_found!` without a message answers
+  `Not found` (an unknown model answered `StandardError`).
+- **v2 CRUD** (#17, #18): create without the singular or plural model key answers 400 (it saved an
+  empty record); `id` and `updated_at` are ignored in bodies (`created_at` stays writable, MyShop FE
+  writes it); create authorizes the built record and update re-authorizes after the change, so an
+  ability's conditions hold for what is written; `update_multi`/`destroy_multi` need `ids` (400) and
+  take at most 200; `destroy_multi` works (it always answered 500), in one transaction; the index
+  count is one SQL `COUNT`; ignored Ransack keys are logged.
+- **Users** (#18): one self-guard for v2 and v3: no own `admin`, `locked`, `role_ids`/`roles` or
+  hidden secret column (403), no self-delete (403); the password only through
+  `password`/`password_confirmation`; a body without `user` is fine (was a 500).
+- **v3** (#19): `filter` not a hash, a bad `page[number]`/`page[size]` and an unknown `include` answer
+  400 naming the parameter (were 500s); `page[size]` capped at `MODEL_DRIVEN_API_MAX_PAGE_SIZE`
+  (default 1000); a page past the last is empty; PUT documented as an alias of PATCH; default
+  attributes as v2 (no Devise sign-in tracking).
+- **Custom actions** (#20): an unknown action answers 404 (was 500); only methods the endpoint class,
+  an endpoint superclass or an included module defines are actions; a public action never receives a
+  client's `current_user_id`; `?do=<action>-<token>` dispatches `<action>` again (RFID readers);
+  actions also receive `params[:request_id]`; new setting **`security.authorize_custom_actions`**
+  (default **off**): on, every non-public, non-subject custom action needs `can :<action>` on the
+  record or model; `validate_request` and the shipped `Endpoints::TestApi`/`TestApi` are removed.
+- **Push** (#21, #24): `send_push` needs `can :create, PushMessage`, `broadcast_push` needs
+  `can :broadcast_push, PushMessage` (hosts grant them where their frontends push); the sender is
+  always the caller; only the recipient may `acknowledge` (404 otherwise); a failure answers
+  `Push could not be sent`; `p256dh`/`auth` are write-only.
+- **raw/sql** (#22): under reduced protection every query answers `protection_reduced` unless
+  `RAW_SQL_ALLOW_REDUCED=true`; `RAW_SQL_ENFORCE=false` never reruns `not_permitted`, reruns as
+  `thecore_raw` when protected and answers the enforced error bodies; `pg` is in the gemspec.
+- **info** (#23): `openapi`/`swagger` need a JWT or a signed-in Devise session (`version` stays
+  public); an unavailable `translations` locale answers `it` (was a 500).
+- **Serialization** (#24): every column named like a secret is API-hidden unless the model lists it
+  in `api_readable_secrets` (newly hidden on Labs: `UsedToken.token`, `OtpChallenge.otp_digest`,
+  `LdapServer.ca_certificate`, tracker `Interface.password`); v2 CRUD answers leave hidden secrets
+  out; only associations to ApplicationRecord models are ransackable; a failing `json_attrs` is
+  logged.
+- **CORS** (#26): origins from `CORS_ORIGINS` (comma list; unset = any, as before), only on `/api/*`,
+  `/cable` and `/rails/active_storage/*`; the allowed origin is echoed; no `Loading CORS` at boot.
+
+### Development
+- Every inventory entry has an id-named test (coverage tickets #27-#36); 438 tests. Coverage floor
+  raised to line 97.0 / branch 83.0 (measured 97.43 / 83.10; it was 94.0 / 75.5).
+- Dummy app: `AuthorizeDummyMachine` (stub of an `Authorize<Header>` command), the sample endpoint
+  `Endpoints::RoleUser#ping`, Devise-like `password=` on its `User`.
+- `AuthorizeApiRequest#inspect` no longer carries the request headers (the debug log printed the JWT).
+
 ## [3.24.1] - 2026-12-13
 
 ### Changed
