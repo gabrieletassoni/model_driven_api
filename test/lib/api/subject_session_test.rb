@@ -33,7 +33,7 @@ module Api
       travel_to(32.minutes.from_now) { assert_nil Api::SubjectSession.subject(token) }
     end
 
-    test "refuses a User's JWT, a blank or garbled token, and a subject no longer there" do
+    test "MDA-069 refuses a User's JWT, a blank or garbled token, and a subject no longer there" do
       user_jwt = JsonWebToken.encode(user_id: @role.id)
 
       assert_nil Api::SubjectSession.subject(user_jwt)
@@ -46,7 +46,7 @@ module Api
       assert_nil Api::SubjectSession.subject(token)
     end
 
-    test "is never accepted as a User's JWT" do
+    test "MDA-069 is never accepted as a User's JWT" do
       assert_raises(JWT::VerificationError) { JsonWebToken.decode(Api::SubjectSession.issue(@role)) }
     end
 

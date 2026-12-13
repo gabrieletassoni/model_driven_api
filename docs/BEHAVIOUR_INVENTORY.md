@@ -475,15 +475,16 @@ model's default `serializable_hash` leaves out (Devise's `remember_created_at`, 
 ## Custom actions and subject sessions
 
 Actions that are not CRUD: `Api::CustomActionDispatcher` (`lib/api/custom_action_dispatcher.rb`:
-`call`, `action?`, `endpoint_action?`, `extract_bearer`), `NonCrudEndpoints`
+`call`, `name`, `action?`, `endpoint_action?`, `extract_bearer`), `NonCrudEndpoints`
 (`lib/non_crud_endpoints.rb`: `public_action`, `subject_action`, `subject_login_action`,
-`forget_subject_action`, the registries, `desc`/`definitions`, `validate_request`; `get_type` is
-private and unused), `check_for_custom_action`, `custom_action?`, `public_custom_action?`,
-`endpoint_model_name` (v2 controller), the custom-action routes (`/:ctrl/custom_action/:action_name(/:id)`
-in v2 and v3, all verbs), `ApiSubjectSessionRequests` (`lib/concerns/api_subject_session_requests.rb`),
-`Api::SubjectSession` (`lib/api/subject_session.rb`, ADR 0007), `EndpointValidationError`
-(`lib/endpoint_validation_error.rb`), and the shipped sample `Endpoints::TestApi`/`TestApi`
-(`app/models/endpoints/test_api.rb`, `app/models/test_api.rb`).
+`forget_subject_action`, the registries, `action?`, `desc`/`definitions`), `check_for_custom_action`,
+`authorize_custom_action!` and the `security.authorize_custom_actions` switch, `custom_action?`,
+`public_custom_action?`, `endpoint_model_name` (v2 controller), the custom-action routes
+(`/:ctrl/custom_action/:action_name(/:id)` in v2 and v3, all verbs), `ApiSubjectSessionRequests`
+(`lib/concerns/api_subject_session_requests.rb`), `Api::SubjectSession` (`lib/api/subject_session.rb`,
+ADR 0007) and `EndpointValidationError` (`lib/endpoint_validation_error.rb`). Removed in 3.25.0 (#20):
+`validate_request`, the unused private `get_type`, and the shipped sample `Endpoints::TestApi`/`TestApi`
+(now a Dummy app sample, MDA-074).
 
 Callers. `NonCrudEndpoints` subclasses with actions: IMAS host `Endpoints::Task#progress`,
 `Endpoints::Report#pdf`, `Endpoints::FreeReport#pdf` (`config/initializers/*_concern.rb`, own checks
@@ -506,37 +507,43 @@ analytics), MyTask maintenance (report, free report, free task, messages, push).
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-058 | host contract | confirmed | existing, not id-named: `test/requests/api/v2/push_subscriber_test.rb`, `test/requests/api/v2/json_attrs_param_test.rb` |
-| MDA-059 | security | disputed: [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20) | |
-| MDA-060 | host contract | confirmed | |
-| MDA-061 | security | confirmed | existing, not id-named: `test/requests/api/v2/push_subscriber_test.rb` |
-| MDA-062 | security | disputed: [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20) | |
-| MDA-063 | other | disputed: [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20) | |
-| MDA-064 | security | disputed: [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20) | |
-| MDA-065 | security | confirmed | existing, not id-named: `test/requests/api/subject_actions_test.rb` |
-| MDA-066 | security | confirmed | existing, not id-named: `test/requests/api/subject_actions_test.rb`, `test/requests/api/subject_session_refusals_test.rb` |
-| MDA-067 | host contract | confirmed | existing, not id-named: `test/requests/api/subject_actions_test.rb` |
-| MDA-068 | security | confirmed | existing, not id-named: `test/requests/api/subject_actions_test.rb` |
-| MDA-069 | security | confirmed | existing, not id-named: `test/lib/api/subject_session_test.rb` |
-| MDA-070 | host contract | confirmed | existing, not id-named: `test/requests/api/subject_session_refusals_test.rb` |
-| MDA-071 | security | confirmed | existing, not id-named: `test/requests/api/subject_session_refusals_test.rb` |
-| MDA-072 | other | confirmed | existing, not id-named: `test/lib/non_crud_endpoints_test.rb` |
-| MDA-073 | other | disputed: [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20) | |
-| MDA-074 | security | disputed: [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20) | |
+| MDA-058 | host contract | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-059 | security | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-060 | host contract | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-061 | security | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-062 | security | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-063 | other | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-064 | security | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-065 | security | confirmed | `test/requests/api/subject_actions_test.rb` |
+| MDA-066 | security | confirmed | `test/requests/api/subject_actions_test.rb` |
+| MDA-067 | host contract | confirmed | `test/requests/api/subject_actions_test.rb` |
+| MDA-068 | security | confirmed | `test/requests/api/subject_actions_test.rb` |
+| MDA-069 | security | confirmed | `test/lib/api/subject_session_test.rb` |
+| MDA-070 | host contract | confirmed | `test/requests/api/subject_session_refusals_test.rb` |
+| MDA-071 | security | confirmed | `test/requests/api/subject_session_refusals_test.rb` |
+| MDA-072 | other | confirmed | `test/lib/non_crud_endpoints_test.rb` |
+| MDA-073 | other | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-074 | security | confirmed | `test/requests/api/custom_actions_test.rb` |
 
-**MDA-058 Two ways to call an action.** Given `Endpoints::TestApi#test(params)` returning
-`[{message:, params:}, 200]`, when `GET /api/v2/test_api/custom_action/test` (or `/api/v3/...`, or any
-verb on `/:ctrl/custom_action/:action_name/:id`), then 200 with `body.to_json(json_attrs)` as plain
-JSON (never JSON:API) and the action's status (200 when it returns none); the same through
-`GET /api/v2/test_apis?do=test` on any CRUD route (`?do=` also reaches `self.custom_action_<name>(params)`
-class methods of the model, tried first). A non-hash `a` on a custom action → 400 (MDA-107).
+**MDA-058 Two ways to call an action.** Given an endpoint action `Endpoints::Role#echo(params)`
+returning `[body, 201]`, when `GET /api/v2/roles/custom_action/echo` (or `/api/v3/...`, or any verb on
+`/:ctrl/custom_action/:action_name/:id`), then the action's status (200 when it returns a bare body)
+with `body.to_json(json_attrs)` as plain JSON (never JSON:API); the same through
+`GET /api/v2/roles?do=echo` on any CRUD route (`?do=` also reaches `self.custom_action_<name>(params)`
+class methods of the model, tried first). `?do=<name>-<token>` dispatches `<name>`: the documented
+form of machine clients (RFID readers' `tracks?do=inventory_sink-<token>`), whose token
+thecore-spot-overrides' `AuthorizeMachine2Machine` reads after the first dash. A non-hash `a` on a
+custom action → 400 (MDA-107). Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issues/20), frontend survey 2026-12-13): before it,
+`?do=<name>-<token>` looked for an action named with the token (500).
 
-**MDA-059 Which actions CanCan checks.** *Today*: Given an ability with no rule on `Role`, when
-`GET /api/v2/roles?do=x`, then `authorize! :index, Role` refuses first (403); `?do=` on show, update
-and destroy authorizes the loaded record. Given the `/custom_action/` form, then no CanCan check at
-all: e.g. with only `can :read, PushSubscriber, user_id:`, `GET
-/api/v2/push_subscriber/custom_action/acknowledge?push_message_id=1` answers 200 with someone else's
-message. Each action authorizes itself, or not (see the callers above). *Intended* (maintainer, 2026-12-13, [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): behind the setting `security.authorize_custom_actions` (default off), `authorize! :<action>, <record or model>` before dispatch; public and subject actions exempt.
+**MDA-059 Which actions CanCan checks.** Given `?do=` on index, show, update or destroy, then the CRUD
+check runs first (`authorize! :index, Role`, or the loaded record). Given the setting
+`security.authorize_custom_actions` off or unset (the default in 3.25.0), the `/custom_action/` form
+runs no CanCan check: each action authorizes itself, or not. Given it `"true"` (also `1`, `yes`,
+`on`), every custom action of either form first needs `can :<action>, <loaded record or model>`
+(`can :echo, Role`), 403 otherwise; public and subject actions are exempt. A host turns it on only
+after its abilities cover every action its frontends call and the frontend developer confirmed.
+Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): before it, no switch existed.
 
 **MDA-060 What an action receives.** Given an authenticated request, then `params` (all request
 parameters, `request.parameters`) gain `current_user_id` (integer), `request_url`, `remote_ip`,
@@ -546,18 +553,20 @@ these names are overwritten.
 **MDA-061 Public actions.** Given `public_action :vapid_public_key`, when it is called with no token,
 then it runs (200) with no `Token` header and no CanCan; with a token, it is still served.
 
-**MDA-062 A public action trusts a client's `current_user_id`.** *Today*: Given a public action, when the
-request carries `current_user_id=999`, then the action receives `params[:current_user_id] == "999"`
-(no authentication ran to overwrite it); `response_headers` sent by the client are dropped. *Intended* (maintainer, 2026-12-13, [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): the client's `current_user_id` is dropped before every custom action.
+**MDA-062 A public action gets no client `current_user_id`.** Given a public action, when the request
+carries `current_user_id=999`, then the action receives `params[:current_user_id] == nil`;
+`response_headers` sent by the client are dropped too. Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): before it, the
+client's `"999"` reached the action.
 
-**MDA-063 Unknown action.** *Today*: Given `GET /api/v2/test_api/custom_action/nope`, then `NoMethodError`:
-production 500 `{"error":"NoMethodError"}`. *Intended* (maintainer, 2026-12-13, [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): 404 `{"error":"Not found"}`.
+**MDA-063 Unknown action.** Given `GET /api/v2/roles/custom_action/nope` or `?do=nope`, then 404
+`{"error":"Not found"}`. Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): before it, `NoMethodError`, a 500.
 
-**MDA-064 Any public instance method is an action.** *Today*: Given an `Endpoints::<Model>` class, then the
-action name is checked against all its public instance methods, `Object`'s and Active Support's
-included: `custom_action/validate_request` → 200 `null`; `custom_action/to_json` → 200
-`"{\"definition\":{}}"`; `POST custom_action/result=` → 200 echoing the params (including the
-caller's own token); `custom_action/instance_variables` → `ArgumentError`, 500. *Intended* (maintainer, 2026-12-13, [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): only methods the endpoint class, its endpoint superclasses or the modules they include define; `validate_request`, `to_json`, `result=` answer 404.
+**MDA-064 Only the endpoint's own methods are actions.** Given an `Endpoints::<Model>` class, then an
+action is a public method the class, an endpoint superclass or a module they include defines
+(zpl_management's printer actions come from a module): `validate_request`, `to_json`, `result`,
+`result=`, `instance_variables`, `definitions`, `hash` (NonCrudEndpoints', Object's, Kernel's,
+Active Support's) answer 404. Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): before it, every public instance method
+was an action (`to_json` 200, `result=` echoed the params, `instance_variables` 500).
 
 **MDA-065 Response headers from an endpoint.** Given an action that sets
 `params[:response_headers] = {"Token" => t, "X-Other" => "v"}`, then the response carries `Token: t`
@@ -598,16 +607,17 @@ renewed. An expired or forged subject token still gets 401.
 `Endpoints::<Classify(ctrl)>` is loaded (`safe_constantize`) before the checks, once per request;
 it never falls back to a top-level constant.
 
-**MDA-073 OpenAPI descriptions validate nothing.** *Today*: `self.desc 'Model', :action, {...}` stores the
-action's OpenAPI definition (used by `info/openapi`); `validate_request` does nothing, so every
-request reaches the action whatever the definition says. *Intended* (maintainer, 2026-12-13, [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): `validate_request` removed; `desc` is documentation only.
+**MDA-073 OpenAPI descriptions are documentation only.** `self.desc 'Model', :action, {...}` stores
+the action's OpenAPI definition (used by `info/openapi`); nothing validates a request against it.
+Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): before it, a `validate_request` placeholder (doing nothing) was called
+before every action and was itself callable as an action.
 
-**MDA-074 The shipped sample endpoint.** *Today*: In every host, `Endpoints::TestApi#test` answers any
-authenticated user at `GET|POST /api/v2|v3/test_api/custom_action/test` with all its params echoed
-(including the caller's bearer token in `params.token`); `GET /api/v2/test_apis` without `do`
-(not a model) → `NoMethodError` (`undefined method 'accessible_by' for class TestApi`), 500.
-`Api::ModelResolver` lets `TestApi` through as the only non-ActiveRecord class.
-`EndpointValidationError`, raised by an action, answers 501 `{"error": <message>}` in production. *Intended* (maintainer, 2026-12-13, [#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): the sample moves to the Dummy app, the resolver's `TestApi` exception goes.
+**MDA-074 No sample endpoint in hosts.** The gem ships no endpoint of its own but PushSubscriber's:
+`/api/v2/test_api/custom_action/test` → 404, `TestApi` is not defined, and `Api::ModelResolver` lets
+only concrete ActiveRecord models through. The sample lives in the Dummy app
+(`test/dummy/app/models/endpoints/role_user.rb`, `ping`). Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): before it,
+`Endpoints::TestApi#test` answered any authenticated user in every host, echoing the caller's params
+and bearer token.
 
 
 ## PushSubscriber endpoints

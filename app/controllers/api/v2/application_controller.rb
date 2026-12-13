@@ -207,10 +207,30 @@ class Api::V2::ApplicationController < ActionController::API
   # or
   # [GET|PUT|POST|DELETE] :controller/custom_action/:custom_action/:id
   def check_for_custom_action
+    authorize_custom_action!
     dispatched, body, status = Api::CustomActionDispatcher.call(@model, params, request)
     return false unless dispatched
     apply_endpoint_response_headers
     [true, body.to_json(json_attrs), status]
+  end
+
+  # With the setting security.authorize_custom_actions on (default off, MDA-059), a custom action
+  # needs `can :<action>` on the loaded record, else on the model; public and subject actions are
+  # exempt (they have no User). A host turns it on once its abilities cover every action its
+  # frontends call.
+  def authorize_custom_action!
+    return unless self.class.authorize_custom_actions?
+
+    action = Api::CustomActionDispatcher.name(params, request)
+    return if action.blank? || public_custom_action? || subject_custom_action?
+
+    authorize! action.to_sym, @record || @model
+  end
+
+  TRUE_SETTING = %w[true 1 yes on].freeze
+
+  def self.authorize_custom_actions?
+    TRUE_SETTING.include?(Settings.ns(:security).authorize_custom_actions.to_s.strip.downcase)
   end
 
   # The model name of the custom action's endpoint (Endpoints::<name>), once per request. Loads

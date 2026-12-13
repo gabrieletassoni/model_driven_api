@@ -41,7 +41,7 @@ lib/
   api/
     resource_attribute_set.rb     # Struct: resolves json_attrs[:only/:except/:methods/:include] once
     model_resolver.rb             # resolves @model from params; raises ModelResolver::NotFound
-    custom_action_dispatcher.rb   # dispatches ?do= and /custom_action/ requests (IoT workaround removed)
+    custom_action_dispatcher.rb   # dispatches ?do= (also ?do=<name>-<token>) and /custom_action/ requests
     subject_session.rb            # sessions for non-User API subjects (ADR 0007)
     open_api/
       base.rb                     # shared type helpers: compute_type, create_properties_from_model
@@ -129,7 +129,7 @@ Request
 - **`json_attrs` deep-merge, not replace** — always use `ModelDrivenApi.smart_merge(existing, additions)` when composing `json_attrs` across concerns; plain `merge` or `=` will silently drop fields from other concerns.
 - **`Api::ResourceAttributeSet.for(model)` is the single source of truth** for resolving `only:`/`except:`/`methods:`/`include:`. Do not inline this resolution in new code — use the struct.
 - **`Api::ModelResolver.resolve` returns `nil` for model-less controllers** — it raises `NotFound` only when a class is resolved but is not an AR model. Info/utility controllers (`heartbeat`, `ntp`, `translations`) call `extract_model` and get `@model = nil`; they do not 404.
-- **`Api::CustomActionDispatcher` no longer extracts tokens from action names** — the IoT workaround (`params[:do].split("-")`) has been removed. Bearer tokens must be in the `Authorization` header. `params[:do]` is always the literal action name.
+- **`Api::CustomActionDispatcher.name`** — the action of `?do=<name>-<token>` is `<name>` (the machine token after the dash is read by thecore-spot-overrides' `AuthorizeMachine2Machine`, not here). A user's JWT is read only from `Authorization: Bearer`.
 - **`Api::OpenApi::V2/V3` own all OpenAPI path logic** — do not add path-generation code back into the info controllers; extend the generator classes instead.
 - **`pagy` must be explicitly `require`d in `lib/model_driven_api.rb`** — `Api::V3::ApplicationController` calls `include Pagy::Backend` at class-body evaluation time, before Bundler's auto-require runs. Without `require "pagy"` in the entrypoint, any rake task or boot that loads the app raises `NameError: uninitialized constant Pagy`. The declared gemspec dependency (`pagy ~> 9.0`) alone is not sufficient.
 - **`SerializerFactory` caches by class name** — once `Api::V3::RoleSerializer` (or any `<Model>Serializer`) is set in the `Api::V3` namespace it is never regenerated. Changes to `json_attrs` at runtime are not reflected until the process restarts.
@@ -172,7 +172,7 @@ class Endpoints::MyModel < NonCrudEndpoints
 end
 ```
 
-`NonCrudEndpoints#initialize` calls `validate_request` then dispatches to the named instance method. The `result` attribute holds the return value. The controller reads `result` after instantiation.
+`NonCrudEndpoints#initialize` dispatches to the named instance method (`desc` is documentation only, no validation; 3.25.0). The `result` attribute holds the return value. The controller reads `result` after instantiation.
 
 ### Custom action via class method (v2)
 
