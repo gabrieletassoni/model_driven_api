@@ -13,7 +13,11 @@ module ModelDrivenApiApplicationRecord
         # own (Action Text, Active Storage), so a filter through them was a 500.
         def self.ransackable_associations(auth_object = nil)
             reflect_on_all_associations.filter_map do |a|
-                a.name.to_s if !a.polymorphic? && ((a.klass < ApplicationRecord) rescue false)
+                a.name.to_s if !a.polymorphic? && begin
+                                                    (a.klass < ApplicationRecord)
+                rescue StandardError
+                                                    false
+                end
             end + _ransackers.keys
         end
     end

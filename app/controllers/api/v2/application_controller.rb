@@ -1,4 +1,11 @@
 class Api::V2::ApplicationController < ActionController::API
+  TRUE_SETTING = %w[true 1 yes on].freeze
+
+  # Whether the security.authorize_custom_actions setting is on (MDA-059; default off).
+  def self.authorize_custom_actions?
+    TRUE_SETTING.include?(Settings.ns(:security).authorize_custom_actions.to_s.strip.downcase)
+  end
+
   # Detect Locale from Accept-Language headers
   include HttpAcceptLanguage::AutoLocale
   # Actions will be authorized directly in the action
@@ -140,7 +147,7 @@ class Api::V2::ApplicationController < ActionController::API
     return body unless body.is_a?(Hash)
 
     ignored = body.keys & IGNORED_BODY_COLUMNS
-    Rails.logger.info("[model_driven_api] #{@model} body: #{ignored.join(", ")} ignored") if ignored.any?
+    Rails.logger.info("[model_driven_api] #{@model} body: #{ignored.join(', ')} ignored") if ignored.any?
     body.except(*IGNORED_BODY_COLUMNS)
   end
 
@@ -164,7 +171,7 @@ class Api::V2::ApplicationController < ActionController::API
     rescue ArgumentError, Ransack::InvalidSearchError
       false
     end
-    Rails.logger.warn("[model_driven_api] #{@model} q: #{ignored.join(", ")} ignored (not searchable)") if ignored.any?
+    Rails.logger.warn("[model_driven_api] #{@model} q: #{ignored.join(', ')} ignored (not searchable)") if ignored.any?
   end
 
   # The records of @model the caller may `action`. CanCanCan ignores a rule's conditions when it
@@ -228,12 +235,6 @@ class Api::V2::ApplicationController < ActionController::API
     authorize! action.to_sym, @record || @model
   end
 
-  TRUE_SETTING = %w[true 1 yes on].freeze
-
-  def self.authorize_custom_actions?
-    TRUE_SETTING.include?(Settings.ns(:security).authorize_custom_actions.to_s.strip.downcase)
-  end
-
   # The model name of the custom action's endpoint (Endpoints::<name>), once per request. Loads
   # the endpoint class first, so its public/subject action declarations are registered before the
   # before_action chain checks them, even on the first request. safe_constantize answers nil only
@@ -282,7 +283,9 @@ class Api::V2::ApplicationController < ActionController::API
       next if name.empty?
 
       "Authorize#{name}".safe_constantize.tap do |command|
-        Rails.logger.warn("[model_driven_api] allowed_authorization_headers: no Authorize#{name} command, skipped") unless command
+        unless command
+          Rails.logger.warn("[model_driven_api] allowed_authorization_headers: no Authorize#{name} command, skipped")
+        end
       end
     end
   end

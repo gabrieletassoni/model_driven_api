@@ -59,9 +59,9 @@ class JsonWebToken
       scope = UsedToken.where(user_id: user_id)
       scope = scope.where(token: only) if only
       scope = scope.where.not(token: except) if except
-      scope.update_all(is_valid: false)
+      scope.update_all(is_valid: false) # rubocop:disable Rails/SkipsModelValidations -- a flag, no validation applies
       UsedToken.where(user_id: user_id).where.not(token: except)
-        .where("is_valid = FALSE OR created_at < ?", session_minutes.minutes.ago).delete_all
+               .where("is_valid = FALSE OR created_at < ?", session_minutes.minutes.ago).delete_all
     end
 
     def signing_key

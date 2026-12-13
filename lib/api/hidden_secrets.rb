@@ -17,15 +17,20 @@ module Api
       return [] unless klass.is_a?(Class) && klass < ActiveRecord::Base && !klass.abstract_class?
 
       (@hidden ||= Concurrent::Map.new).compute_if_absent(klass) do
-        write_only = klass.respond_to?(:write_only_attributes) ? Array(klass.write_only_attributes).map(&:to_s) : []
-        readable = klass.respond_to?(:api_readable_secrets) ? Array(klass.api_readable_secrets).map(&:to_s) : []
         hidden_columns = left_out_by_default(klass) | excepted_by_json_attrs(klass)
         # Default-deny by name (MDA-116, #24): every column named like a secret, unless the model
         # declares it readable (self.api_readable_secrets); plus what the model hides and the host's
         # filter_parameters name; write_only_attributes are secrets by declaration, whatever their name.
-        by_name = klass.column_names.select { |column| SECRET_PATTERN.match?(column) }
-        (((by_name | hidden_columns.select { |column| secret_name?(column) }) - readable) | write_only).freeze
+        by_name = klass.column_names.grep(SECRET_PATTERN)
+        hidden_by_name = hidden_columns.select { |column| secret_name?(column) }
+        secrets = (by_name | hidden_by_name) - declared(klass, :api_readable_secrets)
+        (secrets | declared(klass, :write_only_attributes)).freeze
       end
+    end
+
+    # The names a model lists in its class method +name+ (write_only_attributes, api_readable_secrets).
+    def declared(klass, name)
+      klass.respond_to?(name) ? Array(klass.public_send(name)).map(&:to_s) : []
     end
 
     # The secret names alone, without the host's filter_parameters (which may list email): the same

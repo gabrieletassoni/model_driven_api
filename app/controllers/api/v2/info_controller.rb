@@ -1,10 +1,10 @@
-# require 'model_driven_api/version'
+# GET /api/v2|v3/info/*: version, roles, heartbeat, ntp, raw_sql, translations, schema, dsl, settings,
+# openapi (alias swagger).
 class Api::V2::InfoController < Api::V2::ApplicationController
-  # Info uses a different auth method: username and password
-  # version is public; openapi/swagger need a User (MDA-097, #23): a JWT, or the signed-in Devise
-  # session of the same host (thecore_ui_commons' Swagger page fetches the spec same-origin).
+  # version is public; openapi/swagger take a JWT or the signed-in session (ApiOpenapiAccess, #23).
   skip_before_action :authenticate_request, only: [:version, :swagger, :openapi], raise: false
-  before_action :authenticate_openapi_request, only: [:swagger, :openapi]
+  include ::ApiOpenapiAccess
+
   skip_before_action :extract_model, except: [:heartbeat, :ntp, :translations], raise: false
 
   # api :GET, '/api/v2/info/version', "Just prints the APPVERSION."
@@ -39,10 +39,7 @@ class Api::V2::InfoController < Api::V2::ApplicationController
 
   # GET '/api/v2/info/translations'
   def translations
-    # An unavailable locale falls back to the default one, it (MDA-101).
-    locale = params[:locale].presence&.to_s
-    locale = :it unless locale && I18n.available_locales.map(&:to_s).include?(locale)
-    render json: I18n.t(".", locale: locale).to_json, status: 200
+    render json: I18n.t(".", locale: translations_locale).to_json, status: 200
   end
 
   # GET '/api/v2/info/schema'
@@ -61,17 +58,11 @@ class Api::V2::InfoController < Api::V2::ApplicationController
           pivot[model][key] = val.type unless key.ends_with? "_id"
         end
         # Only application record descendants to have a clean schema
-        pivot[model][:associations] ||= {
-          has_many: d.reflect_on_all_associations(:has_many).map { |a|
+        pivot[model][:associations] ||= %i[has_many has_one belongs_to].index_with do |macro|
+          d.reflect_on_all_associations(macro).filter_map do |a|
             a.name if (((a.options[:class_name].presence || a.name).to_s.classify.constantize.new.is_a? ApplicationRecord) rescue false)
-          }.compact,
-          has_one: d.reflect_on_all_associations(:has_one).map { |a|
-            a.name if (((a.options[:class_name].presence || a.name).to_s.classify.constantize.new.is_a? ApplicationRecord) rescue false)
-          }.compact,
-          belongs_to: d.reflect_on_all_associations(:belongs_to).map { |a|
-            a.name if (((a.options[:class_name].presence || a.name).to_s.classify.constantize.new.is_a? ApplicationRecord) rescue false)
-          }.compact,
-        }
+          end
+        end
         pivot[model][:methods] ||= (d.instance_methods(false).include?(:json_attrs) && !d.json_attrs.blank?) ? d.json_attrs[:methods] : nil
       end
     end
@@ -143,14 +134,5 @@ class Api::V2::InfoController < Api::V2::ApplicationController
       (result[ns] ||= {})[key] = ThecoreSettings::Setting.secret_key?(key) ? nil : raw
     end
     render json: pivot.to_json, status: 200
-  end
-
-  private
-
-  def authenticate_openapi_request
-    session_user = request.env["warden"]&.user(:user)
-    return @current_user = session_user if session_user.respond_to?(:active_for_authentication?) && session_user.active_for_authentication?
-
-    authenticate_request
   end
 end

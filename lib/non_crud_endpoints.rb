@@ -108,5 +108,4 @@ class NonCrudEndpoints
     definitions[endpoint] ||= {}
     definitions[endpoint][key] = definition
   end
-
 end

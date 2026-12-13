@@ -15,19 +15,7 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
 
     return if reject_bad_index_params
 
-    scope = apply_filters(authorized_scope(:index))
-    scope = apply_sorting(scope)
-
-    # A page past the last is empty, not an error (MDA-048); without Pagy's overflow extra, which
-    # would change Pagy's default for the whole host.
-    begin
-      pagy, records = pagy(scope, page: page_number, limit: page_size)
-      total = pagy.count
-    rescue Pagy::OverflowError => e
-      records = @model.none
-      total = e.pagy.count
-    end
-
+    records, total = paginate(apply_sorting(apply_filters(authorized_scope(:index))))
     serializer = Api::V3::SerializerFactory.serializer_for(@model)
     render json: serializer.new(records, **serializer_opts).serializable_hash.merge(meta: {total: total}),
       status: :ok
@@ -101,32 +89,45 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     render json: serializer.new(existing, **serializer_opts).serializable_hash, status: :ok
   end
 
+  # The page's records and the total. A page past the last is empty, not an error (MDA-048), without
+  # Pagy's overflow extra, which would change Pagy's default for the whole host.
+  def paginate(scope)
+    pagy, records = pagy(scope, page: page_number, limit: page_size)
+    [records, pagy.count]
+  rescue Pagy::OverflowError => e
+    [@model.none, e.pagy.count]
+  end
+
   # Client mistakes answer 400 naming the parameter (MDA-047..MDA-049), before any query runs.
   # Returns true when it answered.
   def reject_bad_index_params
-    if params.key?("filter") && !params["filter"].is_a?(Hash)
-      return api_error(status: 400, errors: "The filter parameter must be a hash, e.g. filter[name]=x") || true
-    end
+    error = filter_error || page_error("number", nil) || page_error("size", self.class.max_page_size)
+    return api_error(status: 400, errors: error) || true if error
 
-    {"number" => nil, "size" => self.class.max_page_size}.each do |key, max|
-      raw = params.dig("page", key)
-      next if raw.nil?
-
-      value = Integer(raw.to_s, exception: false)
-      next if value&.positive? && (max.nil? || value <= max)
-
-      limit = max ? "between 1 and #{max}" : "a positive integer"
-      return api_error(status: 400, errors: "page[#{key}] must be #{limit}") || true
-    end
     reject_unknown_include
   end
 
+  def filter_error
+    "The filter parameter must be a hash, e.g. filter[name]=x" if params.key?("filter") && !params["filter"].is_a?(Hash)
+  end
+
+  # The error for page[+key+] when it is not a positive integer (at most +max+), else nil.
+  def page_error(key, max)
+    raw = params.dig("page", key)
+    return if raw.nil?
+
+    value = Integer(raw.to_s, exception: false)
+    return if value&.positive? && (max.nil? || value <= max)
+
+    "page[#{key}] must be #{max ? "between 1 and #{max}" : 'a positive integer'}"
+  end
+
   def reject_unknown_include
-    known = Api::V3::SerializerFactory.serializer_for(@model).relationships_to_serialize&.keys&.map(&:to_s) || []
-    unknown = requested_includes.map { |name| name.to_s.split(".").first }.reject { |name| known.include?(name) }
+    relationships = Api::V3::SerializerFactory.serializer_for(@model).relationships_to_serialize || {}
+    unknown = requested_includes.map { |name| name.to_s.split(".").first } - relationships.keys.map(&:to_s)
     return false if unknown.empty?
 
-    api_error(status: 400, errors: "The include parameter names an unknown relationship: #{unknown.join(", ")}") || true
+    api_error(status: 400, errors: "The include parameter names an unknown relationship: #{unknown.join(', ')}") || true
   end
 
   def apply_filters(scope)
