@@ -131,9 +131,9 @@ class ApiV3InfoTest < ActionDispatch::IntegrationTest
     refute_includes json["paths"].keys, "/roles/search"
   end
 
-  test "GET /api/v3/info/swagger does not document PUT on role" do
+  test "GET /api/v3/info/swagger documents PUT on role as an alias of PATCH (MDA-053)" do
     get "/api/v3/info/swagger"
-    refute_includes json["paths"]["/roles/{id}"].keys, "put"
+    assert_includes json["paths"]["/roles/{id}"].keys, "put"
   end
 
   # GET /api/v3/info/openapi

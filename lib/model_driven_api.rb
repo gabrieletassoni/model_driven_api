@@ -21,6 +21,7 @@ require "simple_command"
 
 require "concerns/api_exception_management"
 require "concerns/api_subject_session_requests"
+require "concerns/api_user_self_guard"
 
 require "deep_merge/rails_compat"
 

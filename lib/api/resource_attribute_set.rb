@@ -5,6 +5,9 @@ module Api
       only = Array(jattrs[:only]).map(&:to_sym)
       if only.empty?
         except = Array(jattrs[:except]).map(&:to_sym)
+        # What the model's default serializable_hash leaves out (Devise's sign-in tracking) stays out,
+        # as in v2 (MDA-057).
+        except |= Api::HiddenSecrets.left_out_by_default(model_class).map(&:to_sym)
         only = model_class.column_names.map(&:to_sym) - except
       end
       # A model's API-hidden secrets (Devise's encrypted_password, write_only_attributes such as

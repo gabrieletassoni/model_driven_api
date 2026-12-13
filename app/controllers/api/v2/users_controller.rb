@@ -1,9 +1,9 @@
 class Api::V2::UsersController < Api::V2::ApplicationController
-  before_action :check_demoting, only: [ :update, :destroy ]
-  
+  include ::ApiUserSelfGuard
+
   private
-  
-  def check_demoting
-    unauthorized! StandardError.new("You cannot demote yourself") if (params[:id].to_i == current_user.id && (params[:user].keys.include?("admin") || params[:user].keys.include?("locked")))
+
+  def self_update_attributes
+    params[:user].presence || params[:users]
   end
 end
