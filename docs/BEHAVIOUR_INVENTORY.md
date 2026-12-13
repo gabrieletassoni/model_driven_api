@@ -972,30 +972,35 @@ test environment maps `AuthenticateUser::AccessDenied` to 401 itself (`config/en
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-126 | host contract | disputed: [#25](https://github.com/gabrieletassoni/model_driven_api/issues/25) | existing, not id-named: `test/lib/concerns/api_exception_management_test.rb` |
-| MDA-127 | host contract | disputed: [#25](https://github.com/gabrieletassoni/model_driven_api/issues/25) | existing, not id-named: `test/lib/concerns/api_exception_management_test.rb` |
-| MDA-128 | security | disputed: [#25](https://github.com/gabrieletassoni/model_driven_api/issues/25) | |
-| MDA-129 | other | confirmed | |
+| MDA-126 | host contract | confirmed | `test/requests/api/error_answers_test.rb` |
+| MDA-127 | host contract | confirmed | `test/requests/api/error_answers_test.rb` |
+| MDA-128 | security | confirmed | `test/requests/api/error_answers_test.rb` |
+| MDA-129 | other | confirmed | `test/requests/api/error_answers_test.rb` |
 
-**MDA-126 Production only.** *Today*: Given `RAILS_ENV` other than production, then no `rescue_from` is
-registered: exceptions propagate (Rails' error page or the test's exception). In production the
-`StandardError` catch-all is declared first, so the specific handlers win. *Intended* (maintainer, 2026-12-13, [#25](https://github.com/gabrieletassoni/model_driven_api/issues/25)): handlers registered in every environment except development.
+**MDA-126 Every environment but development.** Given `RAILS_ENV` other than development (test and
+production), then the `rescue_from` map answers (MDA-127); in development no handler is registered
+and Rails' error page shows the exception. The `StandardError` catch-all is declared first, so the
+specific handlers win. Fixed in 3.25.0 ([#25](https://github.com/gabrieletassoni/model_driven_api/issues/25)):
+before it, the handlers existed only in production and tests saw raised exceptions.
 
-**MDA-127 The map.** *Today*: In production: `CanCan::AccessDenied` → 403 `{"error":"You are not authorized
-to access this page."}`; `AuthenticateUser::AccessDenied` → 401 `{"error":"AuthenticationError"}` with
+**MDA-127 The map.** `CanCan::AccessDenied` → 403 `{"error":"You are not authorized to access this
+page."}`; `AuthenticateUser::AccessDenied` → 401 `{"error":"AuthenticationError"}` with
 `WWW-Authenticate: Token realm=Application`; `ActionController::RoutingError` and
-`ActiveRecord::RecordNotFound` → 404 with the message; `RecordInvalid` and `RecordNotDestroyed` → 422
-with `errors.full_messages.join(", ")`; `RecordNotUnique` → 422 `{"error":"A record with the same
-unique values already exists"}` (database message only logged); `StaleObjectError` → 409 with the
-message; `EndpointValidationError` → 501 with the message; `ForbiddenAttributesError` and anything
-else (`NoMethodError` included, never mapped to 404) → 500. *Intended* (maintainer, 2026-12-13, [#25](https://github.com/gabrieletassoni/model_driven_api/issues/25)): `ActiveRecord::InvalidForeignKey` 422; `not_found!` without a message `{"error":"Not found"}`.
+`ActiveRecord::RecordNotFound` → 404 with the message (a bare `StandardError`, as for an unknown model,
+→ `{"error":"Not found"}`); `RecordInvalid` and `RecordNotDestroyed` → 422 with
+`errors.full_messages.join(", ")`; `RecordNotUnique` → 422 `{"error":"A record with the same unique
+values already exists"}` and `InvalidForeignKey` → 422 `{"error":"The record is still referenced"}`
+(database messages only logged); `StaleObjectError` → 409 with the message; `EndpointValidationError`
+→ 501 with the message; `ForbiddenAttributesError` and anything else (`NoMethodError` included, never
+mapped to 404) → 500 (MDA-128). Fixed in 3.25.0 ([#25](https://github.com/gabrieletassoni/model_driven_api/issues/25)):
+before it, a foreign-key violation was a 500 with PostgreSQL's text and `not_found!` without a
+message answered `{"error":"StandardError"}`.
 
-**MDA-128 The 500 answer carries the exception's message.** *Today*: Given an unexpected exception in
-production, then 500 `{"error": exception.message}`: e.g. `ActiveRecord::InvalidForeignKey` →
-`PG::ForeignKeyViolation: ERROR: update or delete on table "users" violates foreign key constraint
-"fk_rails_d225876829" on table "role_users" DETAIL: Key (id)=(6) is still referenced from table
-"role_users".`, `ActiveRecord::StatementInvalid` with the SQL, `undefined method 'keys' for nil`,
-Ransack's allowlist text (MDA-117). *Intended* (maintainer, 2026-12-13, [#25](https://github.com/gabrieletassoni/model_driven_api/issues/25)): 500 `{"error":"Internal server error","request_id":"<id>"}`, the message only logged.
+**MDA-128 The 500 answer is generic.** Given an unexpected exception (e.g. `role[bogus]` on create,
+`ActiveModel::UnknownAttributeError`), then 500 `{"error":"Internal server error","request_id":"<the
+request's X-Request-Id>"}`, and the exception's class and message are logged at error level with that
+request id. Fixed in 3.25.0 ([#25](https://github.com/gabrieletassoni/model_driven_api/issues/25)):
+before it, the 500 carried `exception.message` (tables, constraints, SQL, code).
 
 **MDA-129 `api_error` bodies.** `api_error(status:, errors:)` renders `{"error": <string>}`: an
 `ActiveModel::Errors` as `full_messages.join(", ")`, an array joined with `", "`, anything else as

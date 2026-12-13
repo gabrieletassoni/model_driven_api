@@ -2,7 +2,9 @@ module ApiExceptionManagement
     extend ActiveSupport::Concern
     
     included do
-        if Rails.env.production?
+        # Every environment but development (MDA-126, #25): tests see production's answers, development
+        # keeps Rails' error page.
+        if respond_to?(:rescue_from) && !Rails.env.development?
             # ORDER MATTERS: Rails tries rescue_from handlers from the LAST declared to the
             # first, so the StandardError catch-all must be declared FIRST. Declared last (as it
             # was until 3.11.0) it shadowed every specific handler below: in production every
@@ -22,6 +24,8 @@ module ApiExceptionManagement
             # Not invalid!: RecordNotUnique carries no .record, so invalid! itself raised and
             # every unique-index violation answered 500.
             rescue_from ActiveRecord::RecordNotUnique, with: :not_unique!
+            # A destroy (or update) stopped by a foreign key: the client's problem, not a crash (MDA-127).
+            rescue_from ActiveRecord::InvalidForeignKey, with: :still_referenced!
             # Rescue Stale Object in Optimistick locking with stale!
             rescue_from ActiveRecord::StaleObjectError, with: :stale!
             rescue_from EndpointValidationError, with: :endpoint_invalid!
@@ -45,8 +49,11 @@ module ApiExceptionManagement
             return api_error status: 403, errors: exception.message
         end
         
+        # A bare StandardError (no message of its own) is a plain "Not found" (MDA-026, MDA-127).
         def not_found! exception = StandardError.new
-            return api_error status: 404, errors: exception.message
+            message = exception.message
+            message = "Not found" if message.blank? || message == exception.class.name
+            return api_error status: 404, errors: message
         end
         
         def invalid! exception = StandardError.new
@@ -60,8 +67,18 @@ module ApiExceptionManagement
             return api_error status: 422, errors: "A record with the same unique values already exists"
         end
 
+        # The database message names tables and constraints: log it, don't send it back (MDA-127).
+        def still_referenced! exception = ActiveRecord::InvalidForeignKey.new
+            Rails.logger.warn("InvalidForeignKey: #{exception.message}")
+            return api_error status: 422, errors: "The record is still referenced"
+        end
+
+        # The exception's message can name tables, constraints, SQL and code: it is only logged, with
+        # the request id the client gets back to quote it (MDA-128, #25).
         def fivehundred! exception = StandardError.new
-            return api_error status: 500, errors: exception.message
+            request_id = respond_to?(:request) ? request&.request_id : nil
+            Rails.logger.error("[model_driven_api] 500 request_id=#{request_id} #{exception.class}: #{exception.message}")
+            render json: {error: "Internal server error", request_id: request_id}, status: 500
         end
         
         def api_error(status: 501, errors: [])

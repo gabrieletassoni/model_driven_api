@@ -55,7 +55,7 @@ lib/
   non_crud_endpoints.rb           # base class for Endpoints::* modules
   endpoint_validation_error.rb
   concerns/
-    api_exception_management.rb          # rescue_from helpers (production only)
+    api_exception_management.rb          # rescue_from helpers (every env but development)
     model_driven_api_application_record.rb  # ransackable_* methods
     model_driven_api_user.rb             # User concern (json_attrs, used_tokens)
     model_driven_api_role.rb             # Role concern (json_attrs)
@@ -135,7 +135,7 @@ Request
 - **`SerializerFactory` caches by class name** — once `Api::V3::RoleSerializer` (or any `<Model>Serializer`) is set in the `Api::V3` namespace it is never regenerated. Changes to `json_attrs` at runtime are not reflected until the process restarts.
 - **`SerializerFactory` handles both `only:` and `except:`** — when `json_attrs[:only]` is absent, attributes are derived from `column_names - json_attrs[:except]`. Do not assume `only:` is always set; `ModelDrivenApiRole` and `ModelDrivenApiUser` use `except:`.
 - **`append_migrations` uses `==`, not `.match`** — `engine.rb` guards with `app.root.to_s == root.to_s`. A substring `.match` caused the dummy app (a subdirectory of the engine) to skip appending the gem's own migrations.
-- **`ApiExceptionManagement` is production-only** — `rescue_from` handlers only register when `Rails.env.production?`. In test and development, exceptions propagate as 500s without an error body.
+- **`ApiExceptionManagement` answers in every environment but development** (3.25.0, MDA-126): tests assert real statuses; development shows Rails' error page. A 500 never carries the exception's message (MDA-128).
 - **MIME type parser key is a Symbol** — `ActionDispatch::Request.parameter_parsers[:json_api]` (not `Mime[:json_api]`). The hash uses Symbol keys, not Mime::Type objects.
 - **v3 raw SQL returns plain JSON** — no `result` key required, no JSON:API envelope. This is a deliberate exception to JSON:API compliance (ADR 0004).
 - **Custom action responses in v3 are plain JSON** — the dispatcher returns `[true, body, status]`; the controller serializes with `body.to_json(json_attrs)`. No JSON:API envelope is applied.

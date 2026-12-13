@@ -74,7 +74,8 @@ class Api::V2::IdempotentCreateTest < ActionDispatch::IntegrationTest
 
     Ability.stub(:new, ability) do
       Rails.application.stub(:env_config, env_config) do
-        assert_raises(CanCan::AccessDenied) { post_role("planner") }
+        post_role("planner")
+        assert_response :forbidden
       end
     end
     assert_equal 1, Role.count
