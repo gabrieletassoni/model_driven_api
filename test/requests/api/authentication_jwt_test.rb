@@ -239,6 +239,20 @@ class AuthenticationJwtTest < ActionDispatch::IntegrationTest # rubocop:disable 
     end
   end
 
+  # A second (no-op) save of the new row still runs the model's save callbacks, so a host that
+  # broadcasts record changes announced every issued token twice.
+  test 'MDA-016 a new token is stored valid in a single save' do
+    saves = 0
+    counter = -> { saves += 1 }
+    UsedToken.set_callback(:save, :after, counter)
+    token = single_session { JsonWebToken.encode(user_id: @user.id) }
+
+    assert UsedToken.find_by!(token: token).is_valid
+    assert_equal 1, saves
+  ensure
+    UsedToken.skip_callback(:save, :after, counter)
+  end
+
   test 'MDA-018 only ALLOW_MULTISESSIONS=false stores tokens' do
     [nil, 'true', 'FALSE', '0'].each do |value|
       with_env('ALLOW_MULTISESSIONS' => value) { JsonWebToken.encode(user_id: @user.id) }

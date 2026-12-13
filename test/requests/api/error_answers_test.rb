@@ -85,6 +85,23 @@ class ErrorAnswersTest < ActionDispatch::IntegrationTest
     assert_equal :fivehundred!, klass.new.handler_for_rescue(NoMethodError.new('undefined method'))&.name
   end
 
+  test 'MDA-138 a body that is not valid JSON answers 400, not 500' do
+    post '/api/v2/roles', params: '{"role":{"name":"a",', headers: @headers
+
+    assert_response :bad_request
+    assert_equal({ 'error' => 'The request body is not valid JSON' }, response.parsed_body)
+  end
+
+  test 'MDA-138 a JSON body with a duplicate key answers 400 and logs in nobody' do
+    post '/api/v2/authenticate',
+         params: %({"auth":{"email":"x@example.com","email":"#{@user.email}","password":"Password1!"}}),
+         headers: @headers.except('Authorization')
+
+    assert_response :bad_request
+    assert_equal({ 'error' => 'The request body is not valid JSON' }, response.parsed_body)
+    assert_nil response.headers['Token']
+  end
+
   def api_error_body(errors)
     controller = Class.new do
       include ApiExceptionManagement
