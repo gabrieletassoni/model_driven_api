@@ -570,8 +570,9 @@ All endpoints live under `/api/v2/push_subscribers/custom_action/`.
 |--------|------|------|-------------|
 | `GET` | `vapid_public_key` | **No** | Returns the VAPID public key for `PushManager.subscribe` |
 | `POST` | `subscribe` | Yes (JWT) | Registers or updates a push subscription for the current user |
-| `POST` | `send_push` | Yes (JWT) | Creates a `PushMessage` and dispatches it to an active subscriber |
-| `POST` | `acknowledge` | Yes (JWT) | Marks a message as `received` and/or `read` |
+| `POST` | `send_push` | Yes (JWT) + `can :create, PushMessage` | Creates a `PushMessage` and dispatches it to an active subscriber; the sender is the caller |
+| `POST` | `broadcast_push` | Yes (JWT) + `can :broadcast_push, PushMessage` | Sends the same push to every active subscriber |
+| `POST` | `acknowledge` | Yes (JWT), the recipient only | Marks a message as `received` and/or `read` (404 for someone else's) |
 
 ### Step 1 — Register a service worker
 

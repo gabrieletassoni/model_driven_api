@@ -67,7 +67,9 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
     }
   }
 
+  # Needs can :create, PushMessage (MDA-077, #21); the sender is always the caller (MDA-078).
   def send_push(params)
+    return FORBIDDEN unless caller_can?(params, :create)
     return [{ error: 'title is required' }, 422] if params[:title].blank?
     return [{ error: 'body is required' }, 422] if params[:body].blank?
 
@@ -77,7 +79,7 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
       send_push_single(params)
     end
   rescue => e
-    [{ error: e.message }, 500]
+    push_failed(e, params)
   end
 
   self.desc 'PushSubscriber', :broadcast_push, {
@@ -91,13 +93,15 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
     }
   }
 
+  # Needs can :broadcast_push, PushMessage (MDA-079, #21).
   def broadcast_push(params)
+    return FORBIDDEN unless caller_can?(params, :broadcast_push)
     return [{ error: 'title is required' }, 422] if params[:title].blank?
     return [{ error: 'body is required' }, 422] if params[:body].blank?
 
     broadcast_push_all(params)
   rescue => e
-    [{ error: e.message }, 500]
+    push_failed(e, params)
   end
 
   self.desc 'PushSubscriber', :acknowledge, {
@@ -111,8 +115,11 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
     }
   }
 
+  # Only the recipient (the user of the message's subscriber) may acknowledge: to anyone else the
+  # message does not exist (MDA-080, #21).
   def acknowledge(params)
-    message = PushMessage.find_by(id: params[:push_message_id])
+    message = PushMessage.joins(:push_subscriber)
+      .find_by(id: params[:push_message_id], push_subscribers: { user_id: params[:current_user_id] })
     return [{ error: 'Message not found' }, 404] unless message
 
     now = Time.current
@@ -123,7 +130,20 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
     [{ error: e.message }, 422]
   end
 
+  FORBIDDEN = [{ error: 'You are not authorized to access this page.' }, 403].freeze
+
   private
+
+  def caller_can?(params, action)
+    user = User.find_by(id: params[:current_user_id])
+    user.present? && ::Ability.new(user).can?(action, PushMessage)
+  end
+
+  # The exception is logged with the request id, never answered (MDA-081).
+  def push_failed(error, params)
+    Rails.logger.error("[model_driven_api] push failed request_id=#{params[:request_id]} #{error.class}: #{error.message}")
+    [{ error: 'Push could not be sent' }, 500]
+  end
 
   def send_push_single(params) # rubocop:disable Metrics/MethodLength
     subscriber = PushSubscriber.active.find_by(id: params[:push_subscriber_id])
@@ -133,7 +153,8 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
       title: params[:title],
       body: params[:body],
       url: params[:url],
-      icon: params[:icon]
+      icon: params[:icon],
+      sender_user_id: params[:current_user_id]
     )
     return [{ error: message.errors.full_messages.join(', ') }, 422] unless message.save
 
@@ -187,7 +208,7 @@ class Endpoints::PushSubscriber < NonCrudEndpoints
         url: params[:url].presence,
         icon: params[:icon].presence,
         message_type: params[:message_type].presence || 'communication',
-        sender_user_id: params[:sender_user_id].presence,
+        sender_user_id: params[:current_user_id],
         created_at: now,
         updated_at: now
       }
