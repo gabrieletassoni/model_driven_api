@@ -28,7 +28,7 @@
 | `authentication_controller.rb` | Thin subclass of v2 auth controller — provides `POST /api/v3/authenticate` |
 | `info_controller.rb` | Inherits v2 info — overrides only `openapi`/`swagger` to call `Api::OpenApi::V3`; all other info actions inherited unchanged |
 | `raw_controller.rb` | `GET/POST /api/v3/raw/sql` — same `SafeSqlExecutor`, errors 422/413; returns **plain JSON array** (deliberate JSON:API exception) |
-| `users_controller.rb` | Thin subclass of v3 application controller — adds `check_demoting` guard on `update`/`patch`/`destroy`; prevents a user from modifying their own `admin` or `locked` flags (same constraint as v2) |
+| `users_controller.rb` | Thin subclass of v3 application controller — includes `ApiUserSelfGuard` (`lib/concerns/api_user_self_guard.rb`, shared with v2, 3.25.0): on their own record a user can't change `admin`, `locked`, `role_ids`/`roles` or a hidden secret column, nor delete themselves (403) |
 
 ## `Api::V2::ApplicationController` — the core
 
@@ -38,13 +38,13 @@ Every API request goes through `Api::V2::ApplicationController`:
 1. `authenticate_request` — resolves `@current_user` via pluggable authorization headers (`Settings.ns(:security).allowed_authorization_headers`) or JWT bearer token. Writes a fresh JWT to the `Token` response header on every successful request (sliding expiration). A locked user's token is refused (401, no renewal: `docs/agents/jwt-raw-sql-info-openapi.md`).
 2. `extract_model` — resolves `@model` from `params[:ctrl]`, path, or controller name (in that order). Pulls `@body` from singular/plural model param.
 3. `find_record` — called only for show/update/destroy; finds by `params[:id]`.
-4. CRUD actions (`index`, `show`, `create`, `update`/`patch`, `destroy`, `update_multi`, `destroy_multi`) — all delegate authorization to CanCan, **on the records** (3.21.0): `show`/`update`/`destroy` authorize the loaded `@record`; `update_multi`/`destroy_multi` authorize every record before touching any (`authorize_each!`); `index` (v2 and v3) lists only `authorized_scope(:index)` = `@model.accessible_by(current_ability, :index)`. CanCanCan ignores a rule's conditions when it authorizes a class, so `authorize! :action, @model` alone let `can :manage, Thing, user_id: user.id` read and write every Thing. Only `create` authorizes the class. Abilities without conditions (Role/Permission/Predicate, `can :manage, :all`) match every record and see the same as before. A `can`/`cannot` with a **block** on an `:index`/`:read` action makes `accessible_by` raise: give such rules a hash condition. Covered by `test/requests/api/record_level_authorization_test.rb`.
+4. CRUD actions (`index`, `show`, `create`, `update`/`patch`, `destroy`, `update_multi`, `destroy_multi`) — all delegate authorization to CanCan, **on the records** (3.21.0): `show`/`update`/`destroy` authorize the loaded `@record`; `update_multi`/`destroy_multi` authorize every record before touching any (`authorize_each!`); `index` (v2 and v3) lists only `authorized_scope(:index)` = `@model.accessible_by(current_ability, :index)`. CanCanCan ignores a rule's conditions when it authorizes a class, so `authorize! :action, @model` alone let `can :manage, Thing, user_id: user.id` read and write every Thing. `create` authorizes the **built record** and `update` authorizes the record again after assigning the attributes, before `save!` (3.25.0, MDA-036/040/052), so conditions also hold for what is written. `id` and `updated_at` are dropped from create/update bodies (`writable_attributes`, MDA-035; `created_at` stays writable for MyDeli FE). A v2 create without the singular or plural model key answers 400 (MDA-034). The v2 index count is one SQL `COUNT` (MDA-031); ignored Ransack keys are logged (MDA-032). `update_multi`/`destroy_multi` take `ids` (400 when missing or > 200); `destroy_multi` destroys in one transaction (MDA-043). Abilities without conditions (Role/Permission/Predicate, `can :manage, :all`) match every record and see the same as before. A `can`/`cannot` with a **block** on an `:index`/`:read` action makes `accessible_by` raise: give such rules a hash condition. Covered by `test/requests/api/record_level_authorization_test.rb`.
 
 ## `Api::V3::ApplicationController` — JSON:API layer
 
 Inherits from v2; reuses `authenticate_request`, `extract_model`, `find_record`, and all CanCan authorization. Overrides all CRUD actions:
 
-- **`index`** — `filter[field]=value` params (validated against `ransackable_attributes`), `sort=field` / `sort=-field` (comma-separated, validated against `ransortable_attributes`; other fields are ignored, host Odoo #6313), Pagy pagination via `page[number]` + `page[size]`. Response: `{ data: […], meta: { total: N } }`.
+- **`index`** — `filter[field]=value` params (validated against `ransackable_attributes`), `sort=field` / `sort=-field` (comma-separated, validated against `ransortable_attributes`; other fields are ignored, host Odoo #6313), Pagy pagination via `page[number]` + `page[size]` (at most `MODEL_DRIVEN_API_MAX_PAGE_SIZE`, default 1000; a page past the last is empty, no Pagy overflow extra so the host's Pagy default is untouched). Client mistakes (`filter` not a hash, bad page params, unknown `include`) answer 400 naming the parameter (3.25.0, MDA-047..049). Response: `{ data: […], meta: { total: N } }`.
 - **`show`** — `{ data: { id:, type:, attributes: {} } }`.
 - **`create`** — reads attributes from `params[:data][:attributes]`. Response: 201 + resource object.
 - **`update`/`patch`** — reads attributes from `params[:data][:attributes]`. Response: 200 + resource object.
@@ -91,6 +91,6 @@ GET|POST|PATCH|DELETE /api/v3/users(/:id) → explicit resource; guarded against
 GET    /api/v3/*path/:id               → CRUD show
 GET    /api/v3/*path                   → CRUD index (filter/sort/page params)
 POST   /api/v3/*path                   → CRUD create
-PATCH  /api/v3/*path/:id              → CRUD update (no PUT)
+PATCH|PUT /api/v3/*path/:id           → CRUD update (PUT documented as an alias)
 DELETE /api/v3/*path/:id               → CRUD destroy (204 No Content)
 ```

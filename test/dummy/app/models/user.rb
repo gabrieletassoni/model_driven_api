@@ -30,6 +30,16 @@ class User < ApplicationRecord
     super(options)
   end
 
+  # Mirrors Devise's database_authenticatable password writers: the clear password is never stored,
+  # only its hash in encrypted_password.
+  attr_reader :password
+  attr_accessor :password_confirmation
+
+  def password=(value)
+    @password = value
+    self.encrypted_password = BCrypt::Password.create(value) if value.present?
+  end
+
   # Mirrors thecore_auth_commons User#active_for_authentication? (>= 3.7.0, Devise's own is
   # true): a locked user may not authenticate.
   def active_for_authentication?

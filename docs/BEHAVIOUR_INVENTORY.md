@@ -251,36 +251,37 @@ conditions the per-record checks serve: myiot (`can :manage, Thing, user_id:`), 
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-026 | security | disputed: [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17) | existing, not id-named: `test/requests/api/unknown_path_test.rb` |
-| MDA-027 | other | confirmed | |
-| MDA-028 | security | confirmed | existing, not id-named: `test/requests/api/record_level_authorization_test.rb` |
-| MDA-029 | host contract | confirmed | existing, not id-named: `test/requests/api/v2/index_empty_collection_test.rb` |
-| MDA-030 | host contract | confirmed | |
-| MDA-031 | other | disputed: [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17) | |
-| MDA-032 | host contract | disputed: [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17) | existing, not id-named: `test/requests/api/record_level_authorization_test.rb` |
-| MDA-033 | security | confirmed | existing, not id-named: `test/requests/api/record_level_authorization_test.rb` |
-| MDA-034 | data integrity | disputed: [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17) | |
-| MDA-035 | security | disputed: [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17) | |
-| MDA-036 | security | disputed: [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18) | |
-| MDA-037 | data integrity | confirmed | existing, not id-named: `test/requests/api/v2/idempotent_create_test.rb` |
-| MDA-038 | security | confirmed | |
-| MDA-039 | data integrity | confirmed | |
-| MDA-040 | security | disputed: [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18) | existing, not id-named: `test/requests/api/record_level_authorization_test.rb` |
-| MDA-041 | data integrity | disputed: [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17) | |
-| MDA-042 | data integrity | confirmed | existing, not id-named: `test/requests/api/v2/roles_destroy_test.rb` |
-| MDA-043 | security | disputed: [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17) | existing, not id-named: `test/requests/api/record_level_authorization_test.rb` |
-| MDA-044 | security | disputed: [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18) | |
-| MDA-045 | security | disputed: [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18) | |
-| MDA-046 | other | confirmed | existing, not id-named: `test/requests/api/v2/accept_language_test.rb` |
+| MDA-026 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-027 | other | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-028 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-029 | host contract | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-030 | host contract | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-031 | other | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-032 | host contract | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-033 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-034 | data integrity | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-035 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-036 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-037 | data integrity | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-038 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-039 | data integrity | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-040 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-041 | data integrity | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-042 | data integrity | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-043 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-044 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-045 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-046 | other | confirmed | `test/requests/api/v2/crud_test.rb` |
 
-**MDA-026 Which path is a model.** *Today*: Given `GET /api/v2/<segment>`, then the first path segment
+**MDA-026 Which path is a model.** Given `GET /api/v2/<segment>`, then the first path segment
 (classified, e.g. `roles` → `Role`) must name a concrete ActiveRecord class: an unknown name
 (`nonexistents`), a non-ActiveRecord class (`strings`) or an abstract one (`application_records`)
-answers 404 `{"error":"StandardError"}`, and the class is only inspected, never instantiated
-(GET `/api/v2/tempfiles` used to create a temp file, 3.13.1). POST answers the same. *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): 404 `{"error":"Not found"}`.
+answers 404 `{"error":"Not found"}`, and the class is only inspected, never instantiated
+(GET `/api/v2/tempfiles` used to create a temp file, 3.13.1). POST answers the same. Fixed in 3.25.0
+([#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): before it, the body was `{"error":"StandardError"}`.
 
-**MDA-027 Extra path segments.** Given `GET /api/v2/roles/foo/bar`, then it is `show` of `Role` with
-id `"bar"` (`*path` = `roles/foo`): in production 404 `Couldn't find Role with 'id'="bar"`.
+**MDA-027 Extra path segments.** Given `GET /api/v2/roles/foo/<id>`, then it is `show` of `Role`
+with the last segment as id (`*path` = `roles/foo`).
 
 **MDA-028 Index lists only readable records.** Given an ability with conditions
 (`can :read, Role, role_users: { user_id: user.id }`), when `GET /api/v2/roles`, then only the records
@@ -295,32 +296,40 @@ unless `always_ok` is present (then 200).
 **MDA-030 Count only.** Given `count=true` and no `page`, then 200 `{"count":2}`; with no match 200
 `{"count":0}` (never the empty-collection 404). `page` wins over `count`.
 
-**MDA-031 Index loads every matching record.** *Today*: Given any index request, then the matching records are
-loaded in full to count them (`@q.result.length`) before the page is read. *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): the count is a SQL `COUNT`, only the page or list is loaded.
+**MDA-031 Index counts in SQL.** Given any index request, then the total is one SQL `COUNT` of the
+authorized, searched scope (ORDER BY dropped, a DISTINCT scope counted as a subquery) and only the
+records answered are loaded: `page=1&per=1` over three roles loads one. Fixed in 3.25.0
+([#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): before it, every matching record was loaded to count them (`@q.result.length`).
 
-**MDA-032 Ransack search.** *Today*: Given `q[name_eq]=Role 5` on `GET /api/v2/roles` or the same `q` in the body
-of `POST /api/v2/roles/search`, then only matching records; `q[s]=name desc` sorts. A predicate on an
-attribute that is not ransackable (`q[nonexistent_eq]=1`, `q[encrypted_password_start]=$`) is
-silently ignored: the unfiltered list. *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): the answer is unchanged, the ignored keys are logged once per request.
+**MDA-032 Ransack search.** Given `q[name_eq]=Alpha` on `GET /api/v2/roles` or the same `q` in the
+body of `POST /api/v2/roles/search`, then only matching records; `q[s]=name desc` sorts. A predicate
+on an attribute that is not ransackable (`q[nonexistent_eq]=1`, `q[encrypted_password_start]=$`) is
+ignored, the unfiltered list is answered, and the ignored keys are logged once per request
+(`[model_driven_api] Role q: nonexistent_eq ignored (not searchable)`). Fixed in 3.25.0
+([#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): before it, the ignored keys were not logged.
 
 **MDA-033 Show.** Given a record the caller may `show`, when `GET /api/v2/roles/1`, then 200
 `record.to_json(json_attrs)`; a record outside the caller's conditions → 403
 `{"error":"You are not authorized to access this page."}`; a missing id → 404
 `{"error":"Couldn't find Role with 'id'=\"999999\""}` (the lookup runs before the check).
 
-**MDA-034 Create body.** *Today*: Given `POST /api/v2/roles`, then the attributes come from `params[:role]`,
-else `params[:roles]`; with neither (e.g. a JSON body `{"name":"x"}`, wrapped by Rails under
-`application`), `Role.new(nil)`: a record with every attribute at its default is saved, 201
-`{"id":3,"name":null,...}`. *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): 400 `{"error":"The body must carry the attributes under role or roles"}` when neither key is present.
+**MDA-034 Create body.** Given `POST /api/v2/roles`, then the attributes come from `params[:role]`,
+else `params[:roles]` (the Vue stores and MyTask maintenance send the plural key); with neither
+(e.g. a JSON body `{"name":"x"}`), 400 `{"error":"The body must carry the attributes under role or
+roles"}` and nothing is saved. Fixed in 3.25.0 ([#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): before it, `Role.new(nil)` saved an
+all-default record (201).
 
-**MDA-035 Create assigns any column.** *Today*: Given `role[id]=424242`, then the record is created with id
-424242 (201); any column can be set (ids, timestamps, foreign keys, flags) since strong parameters are
-off; an unknown attribute (`role[bogus]`) raises `ActiveModel::UnknownAttributeError`: 500
-`{"error":"unknown attribute 'bogus' for Role."}`. *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): `id` and `updated_at` are dropped from create and update bodies (logged); `created_at` stays writable (MyDeli FE writes it, survey 2026-12-13).
+**MDA-035 Create and update ignore `id` and `updated_at`.** Given `role[id]=424242` or
+`role[updated_at]` on create or update, then they are dropped (logged at info level) and the record
+gets its own id and update time; `created_at` stays writable (MyDeli FE writes it on update to
+postpone a project row, survey 2026-12-13); every other column can be set (abilities decide what a
+user may touch); an unknown attribute (`role[bogus]`) is `ActiveModel::UnknownAttributeError`: 500
+(MDA-128). Fixed in 3.25.0 ([#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): before it, a client could set the id and both timestamps.
 
-**MDA-036 Create authorizes the class.** *Today*: Given `can :manage, PushSubscriber, user_id: user.id`, when
-the user `POST`s a PushSubscriber with `user_id` of another user, then 201 and the record belongs to
-the other user (CanCanCan ignores conditions on a class); given only `can :read` on it, 403. *Intended* (maintainer, 2026-12-13, [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): create authorizes the built record: the other user's `user_id` answers 403.
+**MDA-036 Create authorizes the built record.** Given `can :manage, PushSubscriber, user_id: user.id`,
+when the user `POST`s a PushSubscriber with another user's `user_id`, then 403 and nothing is
+created; with their own `user_id`, 201; given only `can :read` on it, 403. Fixed in 3.25.0
+([#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): before it, create authorized the class, so the record was created for the other user.
 
 **MDA-037 Idempotent create (`creation_key`).** Given a model with `self.creation_key = %i[subtask_code]`
 and a record with that key, when a `POST` repeats the key, then nothing is created and 200 with the
@@ -334,37 +343,45 @@ model validation), then 422 `{"error":"A record with the same unique values alre
 database message only in the log).
 
 **MDA-039 Update.** Given `PUT` or `PATCH /api/v2/roles/1` with `role[name]=upd`, then the record is
-checked with `authorize! :update` as loaded, updated with `update!`, 200 with the record. A stale
-`lock_version` → 409 `{"error":"Attempted to update a stale object: Role."}`.
+authorized as loaded, the attributes assigned, authorized again (MDA-040) and saved with `save!`, 200
+with the record; a body without the model key changes nothing. A stale `lock_version` → 409
+`{"error":"Attempted to update a stale object: Role."}`.
 
-**MDA-040 Update checks the record only before the change.** *Today*: Given
+**MDA-040 Update authorizes the record after the change too.** Given
 `can :manage, PushSubscriber, user_id: user.id` and the user's own subscriber, when `PUT` sets
-`push_subscriber[user_id]` to another user, then 200 and the record now belongs to the other user. *Intended* (maintainer, 2026-12-13, [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): update authorizes the record again after assigning the attributes: 403, nothing saved.
+`push_subscriber[user_id]` to another user, then 403 and nothing is saved. Fixed in 3.25.0
+([#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): before it, the record was checked only as loaded, so it moved to the other user (200).
 
-**MDA-041 Update and destroy many.** *Today*: Given `PUT|PATCH /api/v2/roles/<any>/multi?ids=1,2` with a
-`role` body, then the `:id` segment is ignored, the class and then every record are authorized before
-anything changes (one refused → 403, nothing changed), each record is updated with `update!`, and 200
-`["1","2"]`. Without `ids` → `NoMethodError` (`undefined method 'split' for nil`), 500. *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): without `ids` 400 `{"error":"ids is required"}`.
+**MDA-041 Update many.** Given `PUT|PATCH /api/v2/push_subscribers/<any>/multi?ids=1,2` (or `ids[]=`)
+with a `push_subscriber` body, then the `:id` segment is ignored, the class and then every record are
+authorized before anything changes (one refused → 403, nothing changed), each record is updated with
+`update!` (`id`/`updated_at` dropped), and 200 `["1","2"]`. Without `ids` → 400
+`{"error":"ids is required"}`; more than 200 → 400 `{"error":"At most 200 ids"}`. Fixed in 3.25.0
+([#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): before it, no `ids` was a 500 (`undefined method 'split' for nil`).
 
 **MDA-042 Destroy.** Given a record the caller may destroy, when `DELETE /api/v2/roles/1`, then 200
 with an empty body; a destroy blocked by `restrict_with_error` or a `before_destroy` guard answers 422
 with the record's error messages in every environment, and the record stays.
 
-**MDA-043 destroy_multi never destroys.** *Today*: Given `DELETE /api/v2/roles/<any>/multi?ids=3` and an
-ability allowing it, then after the checks `Relation#destroy!` does not exist: `NoMethodError`
-(`undefined method 'destroy!' for an instance of ActiveRecord::Relation`), 500, nothing destroyed. A
-refused record still answers 403 first. *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): every authorized record destroyed in one transaction (at most 200 ids), 200 with the ids; a blocked one rolls back all, 422.
+**MDA-043 Destroy many.** Given `DELETE /api/v2/roles/<any>/multi?ids=3,4` and an ability allowing it,
+then every record is authorized first (one refused → 403, nothing destroyed), then destroyed with
+`destroy!` in one transaction, 200 `["3","4"]`; a destroy blocked by a guard or a foreign key rolls
+every destroy back (422, MDA-127); no `ids` or more than 200 → 400 as MDA-041. Fixed in 3.25.0
+([#17](https://github.com/gabrieletassoni/model_driven_api/issues/17)): before it, `Relation#destroy!` did not exist: always 500, nothing destroyed.
 
-**MDA-044 v2 users: the self-demotion guard.** *Today*: Given the caller's own id, when `PUT|PATCH
-/api/v2/users/<own id>` carries `user[admin]` or `user[locked]`, then 403
-`{"error":"You cannot demote yourself"}`; when the body has no `user` key, or on
-`DELETE /api/v2/users/<own id>`, the guard itself raises `NoMethodError` (`undefined method 'keys'
-for nil`): 500. Other users' records are not guarded. *Intended* (maintainer, 2026-12-13, [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): one rule for v2 and v3: own `admin`/`locked` or self-delete 403, a body without `user` is no error.
+**MDA-044 Users: the self-guard (v2 and v3).** Given the caller's own id, when `PUT|PATCH
+/api/v2/users/<own id>` carries `user[admin]`, `user[locked]`, `user[role_ids]` or `user[roles]`
+(or the v3 `data.attributes` equivalents), then 403 `{"error":"You cannot demote yourself"}`;
+`DELETE /api/v2|v3/users/<own id>` → 403 `{"error":"You cannot delete yourself"}`; a body without
+`user` is no error (200). Other users' records are left to the abilities. Fixed in 3.25.0
+([#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): before it, a body without `user` or a self-delete answered 500 in v2.
 
-**MDA-045 v2 users: other own-record writes.** *Today*: Given an ability that lets a user update their own User,
-when `PATCH /api/v2/users/<own id>` with `user[role_ids][]=<any role id>`, then 200 and the user has
-that role; with `user[encrypted_password]=plain`, the column is stored as `plain` (the user can no
-longer log in). *Intended* (maintainer, 2026-12-13, [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): self-update of `role_ids`/`roles` or of a hidden secret 403; the password only through `password`/`password_confirmation`.
+**MDA-045 Users: own secrets and password.** Given the caller's own id, when `PATCH
+/api/v2|v3/users/<own id>` writes a hidden secret column of User (`encrypted_password`,
+`reset_password_token`, ...), then 403 `{"error":"You cannot change encrypted_password: use password
+and password_confirmation"}`; `user[password]` with `user[password_confirmation]` changes the
+password (Devise hashes it). Fixed in 3.25.0 ([#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): before it, `role_ids` (privilege
+escalation where abilities allow self-update) and a raw `encrypted_password` passed.
 
 **MDA-046 Answers in the client's language.** Given `Accept-Language: en` (or `it`), then
 `I18n.locale` follows it for the request (validation messages in that language).
@@ -385,70 +402,74 @@ repositories not indexed). The v3 contract is held by this gem's tests and ADRs 
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-047 | security | disputed: [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19) | existing, not id-named: `test/requests/api/record_level_authorization_test.rb`, `test/requests/api/hidden_secrets_test.rb` |
-| MDA-048 | other | disputed: [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19) | existing, not id-named: `test/requests/api/v3/roles_test.rb` |
-| MDA-049 | other | disputed: [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19) | existing, not id-named: `test/requests/api/v3/roles_test.rb` |
-| MDA-050 | other | confirmed | existing, not id-named: `test/requests/api/v3/roles_test.rb` |
-| MDA-051 | data integrity | confirmed | existing, not id-named: `test/requests/api/v3/roles_test.rb` |
-| MDA-052 | security | disputed: [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18) | |
-| MDA-053 | other | disputed: [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19) | existing, not id-named: `test/requests/api/v3/roles_test.rb` |
-| MDA-054 | data integrity | confirmed | existing, not id-named: `test/requests/api/v3/roles_test.rb` |
-| MDA-055 | security | disputed: [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18) | |
-| MDA-056 | data integrity | confirmed | existing, not id-named: `test/requests/api/v3/idempotent_create_test.rb` |
-| MDA-057 | security | disputed: [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19) | |
+| MDA-047 | security | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-048 | other | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-049 | other | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-050 | other | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-051 | data integrity | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-052 | security | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-053 | other | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-054 | data integrity | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-055 | security | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-056 | data integrity | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-057 | security | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
 
-**MDA-047 Index filters and sort.** *Today*: Given `GET /api/v3/roles`, then only `accessible_by(:index)`
+**MDA-047 Index filters and sort.** Given `GET /api/v3/roles`, then only `accessible_by(:index)`
 records; `filter[name]=x` matches exactly, `filter[name][]=a&filter[name][]=b` matches either; a
 filter on a field outside `ransackable_attributes` (`filter[encrypted_password]`) is ignored;
 `sort=-name,bogus` orders by `name` descending and ignores fields outside
-`ransortable_attributes` ∩ columns. `filter=abc` (not a hash) → `NoMethodError` (`undefined method
-'each' for an instance of String`), 500. *Intended* (maintainer, 2026-12-13, [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): `filter` not a hash answers 400 naming `filter`.
+`ransortable_attributes` ∩ columns. `filter=abc` (not a hash) → 400 `{"error":"The filter parameter
+must be a hash, e.g. filter[name]=x"}`. Fixed in 3.25.0 ([#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): before it, a 500.
 
-**MDA-048 Index envelope and pagination.** *Today*: Given one role, then 200
+**MDA-048 Index envelope and pagination.** Given one role, then 200
 `{"data":[{"id":"10","type":"roles","attributes":{...},"relationships":{...}}],"included":[],"meta":{"total":1}}`;
 empty → 200 `{"data":[],"included":[],"meta":{"total":0}}` (never 404). `page[number]` defaults to
-1, `page[size]` to Pagy's 20, with no upper bound (`page[size]=100000` accepted);
-`page[size]=0` or `page[number]=0` → `Pagy::VariableError`, a page past the last
-(`page[number]=99`) → `Pagy::OverflowError`: 500. *Intended* (maintainer, 2026-12-13, [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): `page[size]`/`page[number]` below 1 or a size above the cap (1000) 400 naming the parameter; a page past the last 200 with empty `data`.
+1, `page[size]` to Pagy's 20, at most `MODEL_DRIVEN_API_MAX_PAGE_SIZE` (default 1000, the OpenAPI
+`maximum`); a value that is not a positive integer or above the cap → 400 naming it
+(`page[size] must be between 1 and 1000`, `page[number] must be a positive integer`); a page past
+the last (`page[number]=99`) → 200 with empty `data` and the real `meta.total`. Fixed in 3.25.0
+([#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): before it, those cases were 500s and `page[size]` had no upper bound.
 
-**MDA-049 Sideloading and sparse fieldsets.** *Today*: Given `json_attrs[:include]` on the model (Role:
+**MDA-049 Sideloading and sparse fieldsets.** Given `json_attrs[:include]` on the model (Role:
 `users` with `only: [:id]`), then those relationships are sideloaded in `included` by default;
-`include=` (empty) drops `included`; `include=users` chooses; `include=bogus` (or any association the
-serializer doesn't declare, e.g. `used_tokens` on users) → `JSONAPI::Serializer::UnsupportedIncludeError`
-(`bogus is not specified as a relationship on Api::V3::RoleSerializer`), 500.
-`fields[roles]=name` returns only `name` in `attributes`. *Intended* (maintainer, 2026-12-13, [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): an unknown `include` 400 naming `include`.
+`include=` (empty) drops `included`; `include=users` chooses; an association the serializer doesn't
+declare (`include=bogus`) → 400 `{"error":"The include parameter names an unknown relationship:
+bogus"}` (index and show). `fields[roles]=name` returns only `name` in `attributes`. Fixed in 3.25.0
+([#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): before it, `UnsupportedIncludeError`, a 500.
 
 **MDA-050 Show.** Given `GET /api/v3/roles/10`, then 200 `{"data":{...},"included":[...]}` after
 `authorize! :show` on the record; missing → 404 as MDA-033.
 
 **MDA-051 Create.** Given `POST /api/v3/roles` with `{"data":{"attributes":{"name":"v3new"}}}`, then 201
-with the resource; any column is assignable (as MDA-035); with no `data` at all, an all-default record
-is saved, 201 `{"data":{"id":"12","type":"roles","attributes":{"name":null,...}}}`.
+with the resource; `id` and `updated_at` are dropped as in MDA-035; with no `data` at all, an
+all-default record is saved.
 
-**MDA-052 v3 create authorizes the class.** *Today*: Given `can :manage, PushSubscriber, user_id: user.id`, when
-`POST /api/v3/push_subscribers` with another user's `user_id`, then 201 (as MDA-036). *Intended* (maintainer, 2026-12-13, [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): as MDA-036: 403.
+**MDA-052 v3 create authorizes the built record.** Given `can :manage, PushSubscriber, user_id: user.id`,
+when `POST /api/v3/push_subscribers` with another user's `user_id`, then 403 (as MDA-036); v3 update
+re-authorizes after the change as MDA-040. Fixed in 3.25.0 ([#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): before it, 201.
 
-**MDA-053 Update and destroy.** *Today*: Given `PATCH` (and also `PUT`, routed though the OpenAPI spec documents
-only PATCH) `/api/v3/roles/10` with `data.attributes`, then 200 with the resource;
-`DELETE /api/v3/roles/10` → 204 with no body; a blocked destroy (`RecordNotDestroyed`) → 422 in
-production; a foreign-key violation → 500 (MDA-128). *Intended* (maintainer, 2026-12-13, [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): PUT stays, documented in the OpenAPI spec as an alias of PATCH.
+**MDA-053 Update and destroy.** Given `PATCH` or `PUT` `/api/v3/roles/10` with `data.attributes`, then
+200 with the resource; the OpenAPI spec documents PUT as an alias of PATCH;
+`DELETE /api/v3/roles/10` → 204 with no body; a blocked destroy → 422 (MDA-127). Fixed in 3.25.0
+([#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): before it, PUT was routed but undocumented.
 
 **MDA-054 v3 ignores `a`.** Given `?a=x` on a v3 CRUD action, then it is ignored (200); only v3 custom
 actions read `a`/`json_attrs` (400 if not a hash, MDA-107).
 
-**MDA-055 v3 users: the self-demotion guard.** *Today*: Given the caller's own id, when `PATCH|PUT
-/api/v3/users/<own id>` carries `data.attributes.admin` or `.locked`, then 403
-`{"error":"You cannot demote yourself"}`; `DELETE /api/v3/users/<own id>` is not guarded (the user can
-delete themselves; in the Dummy app the `role_users` foreign key stops it with 500). Deleting another
-user: 204. `GET /api/v3/users/new` (a `resources` route) is `show` of id `"new"`: 404. *Intended* (maintainer, 2026-12-13, [#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): as MDA-044: self-delete 403 `{"error":"You cannot delete yourself"}`.
+**MDA-055 v3 users: the self-guard.** The rule of MDA-044 and MDA-045 (`ApiUserSelfGuard`, shared with
+v2) on `data.attributes`: own `admin`/`locked`/roles → 403 `{"error":"You cannot demote
+yourself"}`, `DELETE /api/v3/users/<own id>` → 403 `{"error":"You cannot delete yourself"}`, a body
+without attributes → 200. Deleting another user: 204. Fixed in 3.25.0 ([#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): before it, v3
+let a user delete themselves.
 
 **MDA-056 Idempotent create in v3.** As MDA-037, the existing record answered 200 in a JSON:API
 envelope.
 
-**MDA-057 v3 shows more of a User than v2.** *Today*: Given a User, then v3 `attributes` include Devise's
-`remember_created_at`, `sign_in_count`, `current_sign_in_at`, `last_sign_in_at`,
-`current_sign_in_ip`, `last_sign_in_ip` (v3 reads `json_attrs`, not Devise's `serializable_hash`),
-which v2 leaves out; `encrypted_password` is in neither (MDA-123). *Intended* (maintainer, 2026-12-13, [#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): v3 default attributes match v2's.
+**MDA-057 v3 shows what v2 shows.** Given a User, then v3 default `attributes` leave out what the
+model's default `serializable_hash` leaves out (Devise's `remember_created_at`, `sign_in_count`,
+`current_sign_in_at`, `last_sign_in_at`, `current_sign_in_ip`, `last_sign_in_ip`), as v2 does;
+`encrypted_password` is in neither (MDA-123). Fixed in 3.25.0 ([#19](https://github.com/gabrieletassoni/model_driven_api/issues/19)): before it, v3 read
+`json_attrs` only and served Devise's sign-in tracking.
 
 
 ## Custom actions and subject sessions

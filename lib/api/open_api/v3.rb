@@ -234,8 +234,8 @@ module Api
         id_param = { "name" => "id", "in" => "path", "required" => true, "schema" => { "type" => "integer" } }
         sort_param = { "name" => "sort", "in" => "query", "schema" => { "type" => "string" }, "description" => "field or -field (descending), comma-separated; only the model's ransortable attributes, others are ignored" }
         page_params = [
-          { "name" => "page[number]", "in" => "query", "schema" => { "type" => "integer" } },
-          { "name" => "page[size]",   "in" => "query", "schema" => { "type" => "integer" } },
+          { "name" => "page[number]", "in" => "query", "schema" => { "type" => "integer", "minimum" => 1 }, "description" => "1 by default; past the last page: empty data" },
+          { "name" => "page[size]",   "in" => "query", "schema" => { "type" => "integer", "minimum" => 1, "maximum" => Api::V3::ApplicationController.max_page_size }, "description" => "20 by default" },
         ]
         include_param  = { "name" => "include", "in" => "query", "schema" => { "type" => "string" }, "description" => "Associations to sideload (empty to suppress defaults)" }
         fields_param   = { "name" => "fields[#{resource_type}]", "in" => "query", "schema" => { "type" => "string" }, "description" => "Sparse fieldsets" }
@@ -276,6 +276,17 @@ module Api
             },
             "patch" => {
               "summary" => "Update #{tag}",
+              "tags" => [tag],
+              "security" => [{ "bearerAuth" => [] }],
+              "parameters" => [id_param],
+              "requestBody" => { "required" => true, "content" => { vnd => { "schema" => request_schema } } },
+              "responses" => {
+                "200" => { "description" => "Updated", "content" => { vnd => { "schema" => single_schema } } },
+                "404" => { "description" => "Not found" },
+              },
+            },
+            "put" => {
+              "summary" => "Update #{tag} (alias of PATCH)",
               "tags" => [tag],
               "security" => [{ "bearerAuth" => [] }],
               "parameters" => [id_param],

@@ -26,36 +26,26 @@ class Api::V2::ApplicationController < ActionController::API
     return render json: result, status: status_number.presence || 200 if status == true
 
     # Normal Index Action with Ransack querying
-    # Keeping this automation can be too dangerous and lead to unpredicted results
-    # TODO: Remove it
-    # @q = (@model.column_names.include?("user_id") ? @model.where(user_id: current_user.id) : @model).ransack(@query.presence|| params[:q])
-    Rails.logger.debug("Querying for #{@model} with #{@query}: #{@query.presence || params[:q]}")
-    @q = authorized_scope(:index).ransack(@query.presence || params[:q])
+    query = @query.presence || params[:q]
+    log_ignored_ransack_conditions(query)
+    @q = authorized_scope(:index).ransack(query)
     page = @page.presence || params[:page]
     per = @per.presence || params[:per]
-    # pages_info = (@pages_info.presence || params[:pages_info])
     count = @count.presence || params[:count]
-    @records_count = @q.result.length
-    Rails.logger.debug("Found #{@records_count.inspect} records")
-    @records_all = @q.result
+    # One SQL COUNT (MDA-031): ORDER BY is irrelevant to it and would break a DISTINCT subquery.
+    @records_count = @q.result.unscope(:order).count(:all)
     # Pagination
     @records = @q.result.page(page).per(per) # (distinct: true) Removing, but I'm not sure, with it I cannot sort in postgres for associated records (throws an exception on misuse of sort with distinct)
     # Content-Range: posts 0-4/27
     range_start = [(page.to_i - 1) * per.to_i, 0].max
     range_end = [0, page.to_i * per.to_i - 1].max
-    response.set_header("Content-Range", "#{@model.table_name} #{range_start}-#{range_end}/#{@records.total_count}")
+    response.set_header("Content-Range", "#{@model.table_name} #{range_start}-#{range_end}/#{@records_count}")
 
-    # puts "ALL RECORDS FOUND: #{@records_all.inspect}"
     status = (@records_count.zero? && params[:always_ok].blank?) ? 404 : 200
-    # puts "If it's asked for page number, then paginate"
-    return render json: @records.as_json(json_attrs), status: status if !page.blank? # (@json_attrs || {})
-    # puts "if you ask for count, then return a json object with just the number of objects"
+    return render json: @records.as_json(json_attrs), status: status if !page.blank?
     return render json: {count: @records_count} if !count.blank?
-    # puts "Default"
-    json_out = @records_all.as_json(json_attrs)
-    # puts "JSON ATTRS: #{json_attrs}"
-    # puts "JSON OUT: #{json_out}"
-    render json: json_out, status: status # (@json_attrs || {})
+
+    render json: @q.result.as_json(json_attrs), status: status
   end
 
   def show
@@ -71,16 +61,19 @@ class Api::V2::ApplicationController < ActionController::API
   end
 
   def create
-    # Normal Create Action
-    Rails.logger.debug("Creating a new record #{@record}")
-    authorize! :create, @record.presence || @model unless custom_action?
+    authorize! :create, @model unless custom_action?
     # Custom Action
     status, result, status_number = check_for_custom_action
     return render json: result, status: status_number.presence || 200 if status == true
-    # Keeping this automation can be too dangerous and lead to unpredicted results
-    # TODO: Remove it
-    # @record.user_id = current_user.id if @model.column_names.include? "user_id"
-    @record = @model.new(@body)
+
+    # The attributes under the model key, singular or plural; with neither, nothing to create (MDA-034).
+    unless @body.is_a?(Hash)
+      return api_error(status: 400, errors: "The body must carry the attributes under #{@model.model_name.singular} or #{@model.model_name.route_key}")
+    end
+
+    @record = @model.new(writable_attributes(@body))
+    # The built record, so the ability's conditions apply to what is being created (MDA-036).
+    authorize! :create, @record
     create_once(@record) { render json: @record.to_json(json_attrs), status: 201 }
   end
 
@@ -91,10 +84,11 @@ class Api::V2::ApplicationController < ActionController::API
     status, result, status_number = check_for_custom_action
     return render json: result, status: status_number.presence || 200 if status == true
 
-    # Normal Update Action
-    # Use save! to be sure to raise an exception if the record is not valid and to trigger all the callbacks for the model during update
-    Rails.logger.debug("############################## Updating record #{@record}")
-    @record.update!(@body)
+    # Normal Update Action: authorized as loaded (above) and again as changed (MDA-040), then saved
+    # with save! so that validations and callbacks run.
+    @record.assign_attributes(writable_attributes(@body) || {})
+    authorize! :update, @record
+    @record.save!
 
     render json: @record.to_json(json_attrs), status: 200
   end
@@ -104,9 +98,9 @@ class Api::V2::ApplicationController < ActionController::API
 
   def update_multi
     authorize! :update, @model
-    ids = params[:ids].split(",")
+    ids = multi_ids or return
     authorize_each!(:update, ids)
-    @model.where(id: ids).update!(@body)
+    @model.where(id: ids).update!(writable_attributes(@body))
     render json: ids.to_json, status: 200
   end
 
@@ -124,17 +118,54 @@ class Api::V2::ApplicationController < ActionController::API
     head :ok
   end
 
+  # Every authorized record in one transaction: a blocked destroy rolls them all back (MDA-043).
   def destroy_multi
     authorize! :destroy, @model
-
-    # Normal Destroy Action
-    ids = params[:ids].split(",")
+    ids = multi_ids or return
     authorize_each!(:destroy, ids)
-    @model.where(id: ids).destroy!(@body)
+    @model.transaction { @model.where(id: ids).find_each(&:destroy!) }
     render json: ids.to_json, status: 200
   end
 
   private
+
+  # Columns a client never writes (MDA-035): the id and the update time. created_at stays writable,
+  # MyDeli FE writes it to postpone a project row.
+  IGNORED_BODY_COLUMNS = %w[id updated_at].freeze
+
+  # Most ids a multi action takes (MDA-043).
+  MAX_MULTI_IDS = 200
+
+  def writable_attributes(body)
+    return body unless body.is_a?(Hash)
+
+    ignored = body.keys & IGNORED_BODY_COLUMNS
+    Rails.logger.info("[model_driven_api] #{@model} body: #{ignored.join(", ")} ignored") if ignored.any?
+    body.except(*IGNORED_BODY_COLUMNS)
+  end
+
+  # The ids of a multi action (`ids=1,2` or `ids[]=1`), or nil after answering 400.
+  def multi_ids
+    ids = Array(params[:ids]).flat_map { |value| value.to_s.split(",") }.map(&:strip).reject(&:empty?)
+    return api_error(status: 400, errors: "ids is required") && nil if ids.empty?
+    return api_error(status: 400, errors: "At most #{MAX_MULTI_IDS} ids") && nil if ids.size > MAX_MULTI_IDS
+
+    ids
+  end
+
+  # Ransack drops a condition on an attribute that is not ransackable: the list stays unfiltered, so
+  # each dropped key is logged once per request (MDA-032).
+  def log_ignored_ransack_conditions(query)
+    return unless query.is_a?(Hash)
+
+    ignored = query.except("s", "sorts", "g", "m", "c").keys.reject do |key|
+      @model.ransack({key => "x"}, ignore_unknown_conditions: false)
+      true
+    rescue ArgumentError, Ransack::InvalidSearchError
+      false
+    end
+    Rails.logger.warn("[model_driven_api] #{@model} q: #{ignored.join(", ")} ignored (not searchable)") if ignored.any?
+  end
 
   # The records of @model the caller may `action`. CanCanCan ignores a rule's conditions when it
   # authorizes a class (`authorize! :index, @model` passes for `can :read, Thing, user_id: user.id`),
