@@ -1,3 +1,14 @@
+## [3.25.1] - 2026-12-13
+
+### Fixed
+- A request body that can't be parsed (malformed JSON, or a duplicate key refused by json 3) answers
+  400 `{"error":"The request body is not valid JSON"}` (MDA-138). In 3.25.0, with the error handlers
+  now active in every environment but development, the `StandardError` catch-all turned it into a 500.
+- Single session: a new token's `used_tokens` row is saved once (MDA-016). 3.25.0 saved it twice, so
+  a host broadcasting record changes announced every issued token as a create and an update.
+
+Found by the MyTask IMAS host suite while updating it to 3.25.0.
+
 ## [3.25.0] - 2026-12-13
 
 Phase B of the ATOM test standard (gabrieletassoni/thecore#43): the behaviour inventory is confirmed
