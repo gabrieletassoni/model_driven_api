@@ -547,7 +547,7 @@ Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issue
 
 **MDA-060 What an action receives.** Given an authenticated request, then `params` (all request
 parameters, `request.parameters`) gain `current_user_id` (integer), `request_url`, `remote_ip`,
-`request_verb` and `token` (the bearer token without `Bearer `, nil without one); client values under
+`request_verb`, `request_id` (3.25.0) and `token` (the bearer token without `Bearer `, nil without one); client values under
 these names are overwritten.
 
 **MDA-061 Public actions.** Given `public_action :vapid_public_key`, when it is called with no token,
@@ -636,47 +636,56 @@ subscribe) and `src/hooks/communications/useSendMessage.jsx:42`; MyTask planner
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-075 | host contract | confirmed | existing, not id-named: `test/requests/api/v2/push_subscriber_test.rb` |
-| MDA-076 | host contract | disputed: [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24) | existing, not id-named: `test/requests/api/v2/push_subscriber_test.rb` |
-| MDA-077 | security | disputed: [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21) | existing, not id-named: `test/requests/api/v2/push_subscriber_test.rb` |
-| MDA-078 | security | disputed: [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21) | existing, not id-named: `test/requests/api/v2/push_subscriber_test.rb` |
-| MDA-079 | security | disputed: [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21) | existing, not id-named: `test/requests/api/v2/push_subscriber_test.rb` |
-| MDA-080 | security | disputed: [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21) | existing, not id-named: `test/requests/api/v2/push_subscriber_test.rb` |
-| MDA-081 | security | disputed: [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21) | |
+| MDA-075 | host contract | confirmed | `test/requests/api/v2/push_subscriber_test.rb` |
+| MDA-076 | host contract | confirmed | `test/requests/api/push_endpoints_test.rb` |
+| MDA-077 | security | confirmed | `test/requests/api/push_endpoints_test.rb` |
+| MDA-078 | security | confirmed | `test/requests/api/push_endpoints_test.rb` |
+| MDA-079 | security | confirmed | `test/requests/api/push_endpoints_test.rb` |
+| MDA-080 | security | confirmed | `test/requests/api/push_endpoints_test.rb` |
+| MDA-081 | security | confirmed | `test/requests/api/push_endpoints_test.rb` |
 
 **MDA-075 VAPID public key.** Given the setting `vapid.public_key`, when `GET
 /api/v2|v3/push_subscriber/custom_action/vapid_public_key` with or without a token, then 200
 `{"vapid_public_key": <raw>}` (`null` when unset).
 
-**MDA-076 Subscribe.** *Today*: Given an authenticated user (no CanCan rule needed), when `POST
+**MDA-076 Subscribe.** Given an authenticated user (no CanCan rule needed), when `POST
 .../subscribe` with `endpoint`, `p256dh`, `auth`, `user_agent`, then `PushSubscriber.subscribe_for`:
 201 for a new endpoint, 200 when the endpoint exists (keys updated, `expired_at` reset), body the
-subscriber with `p256dh`, `auth` and `user: {id, email}`; no `endpoint` → 422
-`{"error":"Validation failed: Endpoint can't be blank"}`. *Intended* (maintainer, 2026-12-13, [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): the body leaves out `p256dh` and `auth` (write-only).
+subscriber with `user: {id, email}` and without `p256dh`/`auth` (write-only: never readable through
+the API, `a[only]` and v3 included); no `endpoint` → 422 `{"error":"Validation failed: Endpoint can't
+be blank"}`. Fixed in 3.25.0 ([#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): before it, the keys were answered to anyone who could
+read push subscribers.
 
-**MDA-077 Send to one subscriber.** *Today*: Given any authenticated user and any active subscriber (another
-user's included), when `POST .../send_push` with `push_subscriber_id`, `title`, `body`
-(optional `url`, `icon`), then the message is saved and dispatched synchronously, 201 with the message
-(`sender_user_id: null`); unknown or expired subscriber → 404 `{"error":"Subscriber not found"}`;
-missing `title` or `body` → 422 `{"error":"title is required"}` / `{"error":"body is required"}`. *Intended* (maintainer, 2026-12-13, [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): needs `can :create, PushMessage` (403 otherwise); sender the caller.
+**MDA-077 Send to one subscriber.** Given a user with `can :create, PushMessage` and any active
+subscriber, when `POST .../send_push` with `push_subscriber_id`, `title`, `body` (optional `url`,
+`icon`), then the message is saved with `sender_user_id` the caller and dispatched synchronously,
+201 with the message; without the ability → 403 `{"error":"You are not authorized to access this
+page."}`, nothing saved; unknown or expired subscriber → 404 `{"error":"Subscriber not found"}`;
+missing `title` or `body` → 422. Fixed in 3.25.0 ([#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): before it, any authenticated user
+could push to anyone's devices, with no sender.
 
-**MDA-078 Send to many.** *Today*: Given `push_subscriber_ids: [2, 9999]`, then one message per active
-subscriber through `insert_all` (no validations, no callbacks), one `PushDispatchJob` each, 201
-`{"created":[...],"failed":[9999]}`; `sender_user_id` is the client's `sender_user_id` parameter
-(any user id). *Intended* (maintainer, 2026-12-13, [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): the sender is the caller; a client `sender_user_id` is ignored.
+**MDA-078 Send to many.** Given `push_subscriber_ids: [2, 9999]` and the ability of MDA-077, then one
+message per active subscriber through `insert_all` (no validations, no callbacks), one
+`PushDispatchJob` each, 201 `{"created":[...],"failed":[9999]}`; `sender_user_id` is the caller, a
+client `sender_user_id` is ignored. Fixed in 3.25.0 ([#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): before it, the sender was the
+client's `sender_user_id` (any user id).
 
-**MDA-079 Broadcast.** *Today*: Given any authenticated user, when `POST .../broadcast_push` with `title` and
-`body` (optional `url`, `icon`, `message_type`, default `"communication"`), then one message per
-subscriber with `expired_at IS NULL`, `sender_user_id` the caller, one job each, 201
-`{"enqueued":N}` (`{"enqueued":0}` with none). *Intended* (maintainer, 2026-12-13, [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): needs `can :broadcast_push, PushMessage` (403 otherwise).
+**MDA-079 Broadcast.** Given a user with `can :broadcast_push, PushMessage`, when `POST
+.../broadcast_push` with `title` and `body` (optional `url`, `icon`, `message_type`, default
+`"communication"`), then one message per subscriber with `expired_at IS NULL`, `sender_user_id` the
+caller, one job each, 201 `{"enqueued":N}`; without the ability (`can :create` is not enough) → 403.
+Fixed in 3.25.0 ([#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): before it, any authenticated user could broadcast.
 
-**MDA-080 Acknowledge.** *Today*: Given any authenticated user and any message id, when `POST
-.../acknowledge` with `push_message_id` and `received`/`read` truthy, then `received_at`/`read_at` is
-set once (never overwritten) and 200 with the whole message (title and body included); unknown id →
-404 `{"error":"Message not found"}`. *Intended* (maintainer, 2026-12-13, [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): only the recipient may acknowledge; anyone else 404 `{"error":"Message not found"}`.
+**MDA-080 Acknowledge.** Given a message to one of the caller's subscribers, when `POST
+.../acknowledge` with `push_message_id` and `received`/`read` truthy, then `received_at`/`read_at`
+is set once (never overwritten) and 200 with the message; someone else's message or an unknown id →
+404 `{"error":"Message not found"}`, nothing changed. Fixed in 3.25.0 ([#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): before it, anyone
+could read and mark any message.
 
-**MDA-081 Errors inside send and broadcast.** *Today*: Given an unexpected error in `send_push` or
-`broadcast_push`, then 500 `{"error": <the exception's message>}` in every environment. *Intended* (maintainer, 2026-12-13, [#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): logged with the request id, 500 `{"error":"Push could not be sent"}`.
+**MDA-081 Errors inside send and broadcast.** Given an unexpected error in `send_push` or
+`broadcast_push`, then 500 `{"error":"Push could not be sent"}` in every environment, and the
+exception's class and message are logged with the request id (`params[:request_id]`). Fixed in 3.25.0
+([#21](https://github.com/gabrieletassoni/model_driven_api/issues/21)): before it, the exception's message went to the client.
 
 
 ## raw/sql

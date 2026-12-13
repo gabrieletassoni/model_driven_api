@@ -83,9 +83,11 @@ end
 | Endpoint | Description |
 |---|---|
 | `GET vapid_public_key` | Public — returns VAPID public key |
-| `POST subscribe` | Registers/updates a `PushSubscriber` for the current user |
-| `POST send_push` | Creates and dispatches push notification(s). Accepts `push_subscriber_id` (single, sync dispatch) or `push_subscriber_ids` array (bulk, async via `PushDispatchJob`). Bulk uses `insert_all` for performance and enqueues one `PushDispatchJob` per valid subscriber. Response: single → `PushMessage` JSON; bulk → `{ created: [...], failed: [...invalid_ids] }`. |
-| `POST broadcast_push` | Sends same push to **all** active subscribers (`expired_at IS NULL`). Uses `insert_all` + one `PushDispatchJob` per subscriber (async). Optional params: `message_type` (default `"communication"`), `url`, `icon`. `sender_user_id` set from `current_user_id`. Response: `{ enqueued: N }`. |
-| `POST acknowledge` | Marks a `PushMessage` as `received_at` / `read_at` |
+| `POST subscribe` | Registers/updates a `PushSubscriber` for the current user (no ability needed); the answer leaves out `p256dh`/`auth`, write-only (`ModelDrivenApiPushSubscriber.write_only_attributes`, 3.25.0) |
+| `POST send_push` | Needs `can :create, PushMessage` (403 otherwise, 3.25.0, #21); the sender is always the caller (a client `sender_user_id` is ignored). Creates and dispatches push notification(s). Accepts `push_subscriber_id` (single, sync dispatch) or `push_subscriber_ids` array (bulk, async via `PushDispatchJob`). Bulk uses `insert_all` for performance and enqueues one `PushDispatchJob` per valid subscriber. Response: single → `PushMessage` JSON; bulk → `{ created: [...], failed: [...invalid_ids] }`. |
+| `POST broadcast_push` | Needs `can :broadcast_push, PushMessage` (403 otherwise, 3.25.0, #21). Sends same push to **all** active subscribers (`expired_at IS NULL`). Uses `insert_all` + one `PushDispatchJob` per subscriber (async). Optional params: `message_type` (default `"communication"`), `url`, `icon`. `sender_user_id` set from `current_user_id`. Response: `{ enqueued: N }`. |
+| `POST acknowledge` | Marks a `PushMessage` as `received_at` / `read_at`, only for its recipient (the subscriber's user); anyone else gets 404 (3.25.0) |
+
+An unexpected error in `send_push`/`broadcast_push` answers 500 `{"error":"Push could not be sent"}`; the exception is logged with `params[:request_id]` (every custom action receives it).
 
 **Serialization note**: `send_push` and `acknowledge` pre-serialize the response with `PushMessage.json_attrs` (not `PushSubscriber.json_attrs`) to avoid `NoMethodError` on `user` — `PushMessage` has `sender`, not `user`.

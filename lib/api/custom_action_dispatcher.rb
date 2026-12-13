@@ -12,6 +12,7 @@ module Api
       params[:request_url] = request.url
       params[:remote_ip] = request.remote_ip
       params[:request_verb] = request.request_method
+      params[:request_id] = request.request_id
       params[:token] = extract_bearer(request)
 
       Rails.logger.debug("CustomActionDispatcher: #{custom_action} on #{model}")
