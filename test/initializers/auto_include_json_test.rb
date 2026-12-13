@@ -16,7 +16,7 @@ class AutoIncludeJsonTest < ActiveSupport::TestCase
     }
   end
 
-  test "User#to_json with includes returns valid JSON with associations included" do
+  test "MDA-124 User#to_json with includes returns valid JSON with associations included" do
     json = User.where(id: @user.id).first.to_json(json_attrs)
     parsed = JSON.parse(json)
     assert parsed.key?("roles")
@@ -25,21 +25,21 @@ class AutoIncludeJsonTest < ActiveSupport::TestCase
   end
 
   # Rails 8.1's JSON encoder hands as_json a frozen options hash; json_attrs is shared per model.
-  test "User#as_json with frozen options serializes the includes and leaves the caller's options untouched" do
+  test "MDA-124 User#as_json with frozen options serializes the includes and leaves the caller's options untouched" do
     options = json_attrs.deep_dup.freeze
     parsed = @user.reload.as_json(options)
     assert_equal %w[Admin Manager], parsed["roles"].map { |r| r["name"] }.sort
     assert_equal json_attrs, options
   end
 
-  test "User#as_json with frozen options does the same through to_json" do
+  test "MDA-124 User#as_json with frozen options does the same through to_json" do
     options = json_attrs.deep_dup.freeze
     parsed = JSON.parse(@user.reload.to_json(options))
     assert_equal %w[Admin Manager], parsed["roles"].map { |r| r["name"] }.sort
     assert_equal json_attrs, options
   end
 
-  test "User.all.to_json with includes eager loads associations and serializes cleanly" do
+  test "MDA-124 User.all.to_json with includes eager loads associations and serializes cleanly" do
     json = User.all.to_json(json_attrs)
     parsed = JSON.parse(json)
     user_json = parsed.find { |u| u["id"] == @user.id }

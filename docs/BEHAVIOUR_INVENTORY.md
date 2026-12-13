@@ -905,27 +905,27 @@ thecore_backend_commons adds `methods: [:assets_paths, :rich_content_html]` to e
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-105 | host contract | confirmed | existing, not id-named: `test/initializers/default_json_attrs_test.rb` |
-| MDA-106 | host contract | confirmed | |
-| MDA-107 | host contract | confirmed | existing, not id-named: `test/requests/api/v2/json_attrs_param_test.rb` |
-| MDA-108 | security | disputed: [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24) | existing, not id-named: `test/lib/api/hidden_secrets_test.rb` |
-| MDA-109 | security | confirmed | existing, not id-named: `test/lib/api/v2/request_json_attrs_test.rb`, `test/requests/api/hidden_secrets_test.rb` |
-| MDA-110 | security | confirmed | existing, not id-named: `test/lib/api/v2/request_json_attrs_test.rb`, `test/requests/api/v2/request_json_attrs_test.rb` |
-| MDA-111 | security | confirmed | existing, not id-named: `test/lib/api/v2/request_json_attrs_test.rb` |
-| MDA-112 | security | confirmed | existing, not id-named: `test/lib/api/v2/request_json_attrs_test.rb` |
-| MDA-113 | security | confirmed | existing, not id-named: `test/lib/api/v2/request_json_attrs_test.rb` |
-| MDA-114 | other | confirmed | existing, not id-named: `test/lib/api/v2/request_json_attrs_test.rb` |
-| MDA-115 | security | confirmed | existing, not id-named: `test/lib/api/v2/request_json_attrs_test.rb`, `test/requests/api/v2/request_json_attrs_test.rb` |
-| MDA-116 | security | disputed: [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24) | |
-| MDA-117 | security | disputed: [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24) | |
-| MDA-118 | security | confirmed | |
-| MDA-119 | security | confirmed | existing, not id-named: `test/lib/api/hidden_secrets_test.rb`, `test/requests/api/hidden_secrets_test.rb` |
-| MDA-120 | security | disputed: [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24) | |
-| MDA-121 | other | confirmed | existing, not id-named: `test/lib/api/v3/serializer_factory_test.rb` |
-| MDA-122 | other | confirmed | existing, not id-named: `test/lib/api/v3/serializer_factory_test.rb` |
-| MDA-123 | security | confirmed | existing, not id-named: `test/lib/write_only_attributes_test.rb`, `test/requests/api/hidden_secrets_test.rb` |
-| MDA-124 | other | confirmed | existing, not id-named: `test/initializers/auto_include_json_test.rb` |
-| MDA-125 | other | confirmed | |
+| MDA-105 | host contract | confirmed | `test/initializers/default_json_attrs_test.rb` |
+| MDA-106 | host contract | confirmed | `test/requests/api/serialization_test.rb` |
+| MDA-107 | host contract | confirmed | `test/requests/api/v2/json_attrs_param_test.rb` |
+| MDA-108 | security | confirmed | `test/lib/api/hidden_secrets_test.rb` |
+| MDA-109 | security | confirmed | `test/lib/api/v2/request_json_attrs_test.rb` |
+| MDA-110 | security | confirmed | `test/lib/api/v2/request_json_attrs_test.rb` |
+| MDA-111 | security | confirmed | `test/lib/api/v2/request_json_attrs_test.rb` |
+| MDA-112 | security | confirmed | `test/lib/api/v2/request_json_attrs_test.rb` |
+| MDA-113 | security | confirmed | `test/lib/api/v2/request_json_attrs_test.rb` |
+| MDA-114 | other | confirmed | `test/lib/api/v2/request_json_attrs_test.rb` |
+| MDA-115 | security | confirmed | `test/lib/api/v2/request_json_attrs_test.rb` |
+| MDA-116 | security | confirmed | `test/requests/api/serialization_test.rb` |
+| MDA-117 | security | confirmed | `test/requests/api/serialization_test.rb` |
+| MDA-118 | security | confirmed | `test/requests/api/serialization_test.rb` |
+| MDA-119 | security | confirmed | `test/requests/api/hidden_secrets_test.rb` |
+| MDA-120 | security | confirmed | `test/requests/api/serialization_test.rb` |
+| MDA-121 | other | confirmed | `test/lib/api/v3/serializer_factory_test.rb` |
+| MDA-122 | other | confirmed | `test/lib/api/v3/serializer_factory_test.rb` |
+| MDA-123 | security | confirmed | `test/requests/api/hidden_secrets_test.rb` |
+| MDA-124 | other | confirmed | `test/initializers/auto_include_json_test.rb` |
+| MDA-125 | other | confirmed | `test/requests/api/serialization_test.rb` |
 
 **MDA-105 Default shape.** Given an `ApplicationRecord` subclass with no concern (e.g. `RoleUser`), then
 `json_attrs == {except: []}` as its own class method (every column, no methods, no includes; then
@@ -935,7 +935,8 @@ overrides or merges on top.
 **MDA-106 The gem's own model shapes.** `User`: `except: [:lock_version, :updated_at]`,
 `include: [:roles]`, `has_many :used_tokens, dependent: :destroy`; `Role`:
 `except: [:lock_version, :created_at, :updated_at]`, `include: [users: {only: [:id]}]`;
-`PushSubscriber`: `include: {user: {only: [:id, :email, :name, :surname]}}`; `PushMessage`:
+`PushSubscriber`: `except: [:p256dh, :auth]`, `include: {user: {only: [:id, :email, :name, :surname]}}`
+and `write_only_attributes` `[:p256dh, :auth]` (3.25.0, [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)); `PushMessage`:
 `include: {sender: {only: [:id, :email, :name, :surname]}}` (merged with `smart_merge`, arrays
 extended).
 
@@ -945,12 +946,15 @@ action's `@json_attrs`, else the model's `json_attrs`, else `{}`. `a=id` or `a[]
 update/patch and every custom action (v2 and v3), before anything is saved; a plain destroy ignores
 it.
 
-**MDA-108 Hidden secrets.** *Today*: `Api::HiddenSecrets.for(model)` is the model's columns whose name matches
-`passw secret token _key crypt salt certificate otp ssn cvv cvc` or the host's `filter_parameters`
-**and** that the model already hides (left out of `Model.new.serializable_hash`, in
-`json_attrs[:except]`), plus every `write_only_attributes` name: for the Dummy `User`
-`["encrypted_password", "reset_password_token", ...]`, not `sign_in_count`. Memoized per class. A
-model whose `new` raises gets only its `except` and write-only names (warning logged). *Intended* (maintainer, 2026-12-13, [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): every column matching the secret names is hidden unless the model declares it readable (`api_readable_secrets`).
+**MDA-108 Hidden secrets.** `Api::HiddenSecrets.for(model)` is: every column whose name matches
+`passw secret token _key crypt salt certificate otp ssn cvv cvc` (default-deny by name, as the
+thecore_raw grants), plus the columns matching those names or the host's `filter_parameters` that the
+model already hides (left out of `Model.new.serializable_hash`, in `json_attrs[:except]`), minus the
+names the model declares readable (`self.api_readable_secrets`), plus every `write_only_attributes`
+name: for the Dummy `User` `["encrypted_password", "reset_password_token", ...]`, not
+`sign_in_count`; for `UsedToken` `["token"]`. `email` is never a secret by name. Memoized per class. A
+model whose `new` raises gets its by-name, `except` and write-only names (warning logged). Fixed in
+3.25.0 ([#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): before it, a secret-named column the model didn't hide stayed readable.
 
 **MDA-109 `a[only]` never returns a secret.** Given `a[only][]=encrypted_password&a[only][]=sign_in_count`
 on `/api/v2/users`, then `[{"sign_in_count":0}]`: secrets are removed from `only` and added to
@@ -980,19 +984,22 @@ returns and serializes with the request's `a`.
 :set_site_from_project`) named in `a[methods]` is dropped (`a callback`), unless the model declares
 it in `json_attrs[:methods]`; also on included and polymorphic records.
 
-**MDA-116 A secret-named column the model doesn't hide is served.** *Today*: Given `ALLOW_MULTISESSIONS="false"`
-and `UsedToken` rows, when an authorized user asks `GET /api/v2/users?a[include][]=used_tokens&a[only][]=id`,
-then every user's tokens come back (`{"id":1,"used_tokens":[{"token":"eyJhbGciOiJIUzI1NiJ9...","is_valid":true,...}]}`),
-live JWTs of other users included; `GET /api/v2/used_tokens` lists them to anyone the abilities let
-read `UsedToken` (mysensor grants `can :manage, UsedToken, user_id:`), and
-`q[used_tokens_token_start]=eyJ` filters users by them (`{"count":4}`). `PushSubscriber`'s `auth` and
-`p256dh` (Web Push subscription keys, names outside the secret list) are served by every
-PushSubscriber read and by `subscribe`. *Intended* (maintainer, 2026-12-13, [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): `used_tokens.token` hidden (default-deny by name); `auth`/`p256dh` write-only.
+**MDA-116 Secret-named columns are hidden in every answer.** Given `ALLOW_MULTISESSIONS="false"` and
+`UsedToken` rows, then `GET /api/v2/used_tokens` answers them without `token` (v2 CRUD answers add the
+model's hidden secrets to `except`), `GET /api/v2/users?a[include][]=used_tokens&a[only][]=id`
+answers the tokens without `token`, and `q[used_tokens_token_start]=eyJ` is ignored (every user
+counted). `PushSubscriber`'s `auth`/`p256dh` are write-only (MDA-076). On Labs (2026-12-13) the
+columns this newly hides are `UsedToken.token`, `OtpChallenge.otp_digest`, `LdapServer.ca_certificate`
+and tracker `Interface.password`; no frontend reads them. A custom action's body is not touched (its
+keys are its own). Fixed in 3.25.0 ([#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): before it, live JWTs of other users were readable
+through `a[include]`, Ransack and the CRUD endpoint.
 
-**MDA-117 Ransack through an association to a model outside ApplicationRecord.** *Today*: Given
-`q[rich_text_rich_content_body_cont]=a` on `/api/v2/roles` (ActionText, or Active Storage
-attachments), then Ransack raises (`Ransack needs ActionText::RichText attributes explicitly
-allowlisted as searchable...`): 500 with that message in production. *Intended* (maintainer, 2026-12-13, [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): only associations to `ApplicationRecord` models are ransackable.
+**MDA-117 Ransack through an association to a model outside ApplicationRecord.** Given
+`q[rich_text_rich_content_body_cont]=a` on `/api/v2/roles` (Action Text, or Active Storage
+attachments), then the condition is ignored like any non-searchable one (MDA-032):
+`ransackable_associations` lists only non-polymorphic associations to `ApplicationRecord` models
+(`role_users`, `users`). Fixed in 3.25.0 ([#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): before it, Ransack raised its allowlist
+error, a 500 with that text.
 
 **MDA-118 Ransackable lists.** `ransackable_attributes` = columns + ransackers − hidden secrets;
 `ransackable_associations` = every association + ransackers. A model overriding
@@ -1003,8 +1010,9 @@ list, v3 `sort` `ransortable_attributes` ∩ columns.
 asc`, v3 `filter[encrypted_password]` and `sort=encrypted_password` are ignored; every other column
 stays filterable; `write_only_attributes` are kept out even without the model's own override.
 
-**MDA-120 `json_attrs` read errors.** *Today*: Given a model whose `json_attrs` raises, then `{}` is used
-silently (v2). *Intended* (maintainer, 2026-12-13, [#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): the error is logged (still `{}`).
+**MDA-120 `json_attrs` read errors.** Given a model whose `json_attrs` raises, then `{}` is used and
+the error is logged at warn level (`[model_driven_api] Role.json_attrs failed (RuntimeError: ...)`).
+Fixed in 3.25.0 ([#24](https://github.com/gabrieletassoni/model_driven_api/issues/24)): before it, silently.
 
 **MDA-121 v3 serializer per model.** `SerializerFactory.serializer_for(Role)` generates
 `Api::V3::RoleSerializer` once (cached until restart; an explicit host class of that name wins),

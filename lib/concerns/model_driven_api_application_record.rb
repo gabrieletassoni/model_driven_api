@@ -9,8 +9,12 @@ module ModelDrivenApiApplicationRecord
             column_names + _ransackers.keys - Api::HiddenSecrets.for(self)
         end
     
+        # Only associations to ApplicationRecord models (MDA-117, #24): Ransack refuses the framework's
+        # own (Action Text, Active Storage), so a filter through them was a 500.
         def self.ransackable_associations(auth_object = nil)
-            reflect_on_all_associations.map { |a| a.name.to_s } + _ransackers.keys
+            reflect_on_all_associations.filter_map do |a|
+                a.name.to_s if !a.polymorphic? && ((a.klass < ApplicationRecord) rescue false)
+            end + _ransackers.keys
         end
     end
 end

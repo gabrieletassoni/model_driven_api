@@ -14,6 +14,11 @@ class AuthorizeApiRequest
     api_user
   end
 
+  # The controller logs the command's inspect at debug level: never the request headers (the JWT).
+  def inspect
+    "#<#{self.class.name} success=#{success?} errors=#{errors.to_h.inspect}>"
+  end
+
   # The JWT this request authenticated with (nil when none): the token a single-session renewal
   # retires (MDA-017).
   attr_reader :token

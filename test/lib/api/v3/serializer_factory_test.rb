@@ -7,33 +7,33 @@ class Api::V3::SerializerFactoryTest < ActiveSupport::TestCase
 
   def serializer_class = Api::V3::SerializerFactory.serializer_for(Role)
 
-  test ".serializer_for returns a class" do
+  test "MDA-121 .serializer_for returns a class" do
     assert_kind_of Class, serializer_class
   end
 
-  test ".serializer_for assigns a named constant Api::V3::RoleSerializer" do
+  test "MDA-121 .serializer_for assigns a named constant Api::V3::RoleSerializer" do
     Api::V3::SerializerFactory.serializer_for(Role)
     assert_equal "constant", defined?(Api::V3::RoleSerializer)
   end
 
-  test ".serializer_for returns the same class on repeated calls (memoized)" do
+  test "MDA-121 .serializer_for returns the same class on repeated calls (memoized)" do
     first = Api::V3::SerializerFactory.serializer_for(Role)
     second = Api::V3::SerializerFactory.serializer_for(Role)
     assert_same first, second
   end
 
-  test ".serializer_for generates a class that includes JSONAPI::Serializer" do
+  test "MDA-121 .serializer_for generates a class that includes JSONAPI::Serializer" do
     assert_includes serializer_class.ancestors, JSONAPI::Serializer
   end
 
-  test ".serializer_for serializes a record into a JSON:API data envelope" do
+  test "MDA-121 .serializer_for serializes a record into a JSON:API data envelope" do
     role = Role.new(id: 1, name: "Admin")
     result = serializer_class.new(role).serializable_hash
     assert_equal :roles, result[:data][:type]
     assert_equal "Admin", result[:data][:attributes][:name]
   end
 
-  test ".serializer_for derives attributes from json_attrs except: when only: is absent" do
+  test "MDA-121 .serializer_for derives attributes from json_attrs except: when only: is absent" do
     role = Role.new(id: 1, name: "Admin")
     result = serializer_class.new(role).serializable_hash
     attrs = result[:data][:attributes].keys.map(&:to_s)
@@ -43,17 +43,17 @@ class Api::V3::SerializerFactoryTest < ActiveSupport::TestCase
 
   # .serializer_for with include: in json_attrs
 
-  test ".serializer_for with include: in json_attrs declares a has_many :users relationship on the serializer" do
+  test "MDA-121 .serializer_for with include: in json_attrs declares a has_many :users relationship on the serializer" do
     # ModelDrivenApiRole sets include: [users: { only: [:id] }]
     assert serializer_class.relationships_to_serialize.key?(:users)
   end
 
-  test ".serializer_for with include: in json_attrs caches the nested serializer as UserForRoleSerializer" do
+  test "MDA-121 .serializer_for with include: in json_attrs caches the nested serializer as UserForRoleSerializer" do
     Api::V3::SerializerFactory.serializer_for(Role)
     assert_equal "constant", defined?(Api::V3::UserForRoleSerializer)
   end
 
-  test ".serializer_for with include: in json_attrs includes relationship linkage in the serialized output" do
+  test "MDA-121 .serializer_for with include: in json_attrs includes relationship linkage in the serialized output" do
     role = Role.create!(name: "Admin")
     user = User.create!(email: "rel@example.com", encrypted_password: BCrypt::Password.create("x"))
     role.users << user
@@ -64,7 +64,7 @@ class Api::V3::SerializerFactoryTest < ActiveSupport::TestCase
     assert_includes user_ids, user.id.to_s
   end
 
-  test ".serializer_for with include: in json_attrs sideloads users in the included array when include: [:users] is passed" do
+  test "MDA-121 .serializer_for with include: in json_attrs sideloads users in the included array when include: [:users] is passed" do
     role = Role.create!(name: "Admin")
     user = User.create!(email: "side@example.com", encrypted_password: BCrypt::Password.create("x"))
     role.users << user
@@ -74,7 +74,7 @@ class Api::V3::SerializerFactoryTest < ActiveSupport::TestCase
     assert_equal :users, result[:included].first[:type]
   end
 
-  test ".serializer_for with include: in json_attrs sideloaded users have only the attributes from the nested spec (only: [:id])" do
+  test "MDA-121 .serializer_for with include: in json_attrs sideloaded users have only the attributes from the nested spec (only: [:id])" do
     role = Role.create!(name: "Admin")
     user = User.create!(email: "spec@example.com", encrypted_password: BCrypt::Password.create("x"))
     role.users << user
@@ -85,7 +85,7 @@ class Api::V3::SerializerFactoryTest < ActiveSupport::TestCase
     assert_empty included_user[:attributes].to_h
   end
 
-  test ".serializer_for with methods: in json_attrs generates a block-form attribute for each method" do
+  test "MDA-121 .serializer_for with methods: in json_attrs generates a block-form attribute for each method" do
     stub_model = Class.new do
       def self.json_attrs = {methods: [:greeting]}
       def self.column_names = ["id"]
@@ -103,7 +103,7 @@ class Api::V3::SerializerFactoryTest < ActiveSupport::TestCase
     end
   end
 
-  test ".serializer_for when a host app defines Api::V3::RoleSerializer explicitly returns the explicit class without overriding it" do
+  test "MDA-121 .serializer_for when a host app defines Api::V3::RoleSerializer explicitly returns the explicit class without overriding it" do
     explicit = Class.new do
       include JSONAPI::Serializer
       attributes :name
@@ -116,20 +116,20 @@ class Api::V3::SerializerFactoryTest < ActiveSupport::TestCase
 
   # .extract_includes
 
-  test ".extract_includes returns empty hash for nil" do
+  test "MDA-122 .extract_includes returns empty hash for nil" do
     assert_equal({}, Api::V3::SerializerFactory.extract_includes(nil))
   end
 
-  test ".extract_includes maps symbol items to key => nil" do
+  test "MDA-122 .extract_includes maps symbol items to key => nil" do
     assert_equal({roles: nil}, Api::V3::SerializerFactory.extract_includes([:roles]))
   end
 
-  test ".extract_includes maps hash items to key => spec" do
+  test "MDA-122 .extract_includes maps hash items to key => spec" do
     spec = {only: [:id]}
     assert_equal({users: spec}, Api::V3::SerializerFactory.extract_includes([users: spec]))
   end
 
-  test ".extract_includes handles mixed symbol and hash items" do
+  test "MDA-122 .extract_includes handles mixed symbol and hash items" do
     result = Api::V3::SerializerFactory.extract_includes([:roles, {users: {only: [:id]}}])
     assert_equal({roles: nil, users: {only: [:id]}}, result)
   end

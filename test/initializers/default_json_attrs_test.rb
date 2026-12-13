@@ -7,13 +7,13 @@ require "test_helper"
 class DefaultJsonAttrsTest < ActiveSupport::TestCase
   # a dummy-app model with no explicit Api::ModelName concern
 
-  test "a dummy-app model with no explicit Api::ModelName concern gets the generic default module included" do
+  test "MDA-105 a dummy-app model with no explicit Api::ModelName concern gets the generic default module included" do
     assert_equal true, RoleUser.include?(ModelDrivenApiDefaultJsonAttrs)
   end
 
   # The default is `except: []` (all columns, no associations). thecore_backend_commons >= 3.14
   # includes BaseApplicationRecordConcern after it, which merges its own methods in.
-  test "a dummy-app model with no explicit Api::ModelName concern responds to .json_attrs with the sensible default (all columns, no associations)" do
+  test "MDA-105 a dummy-app model with no explicit Api::ModelName concern responds to .json_attrs with the sensible default (all columns, no associations)" do
     assert_equal [], RoleUser.json_attrs[:except]
     assert_empty RoleUser.json_attrs.keys - %i[except methods]
     Array(RoleUser.json_attrs[:methods]).each do |m|
@@ -21,25 +21,25 @@ class DefaultJsonAttrsTest < ActiveSupport::TestCase
     end
   end
 
-  test "a dummy-app model with no explicit Api::ModelName concern lands json_attrs as an *own* method, satisfying the info_controller's instance_methods(false) check" do
+  test "MDA-105 a dummy-app model with no explicit Api::ModelName concern lands json_attrs as an *own* method, satisfying the info_controller's instance_methods(false) check" do
     assert_includes RoleUser.instance_methods(false), :json_attrs
   end
 
   # a dummy-app model with an explicit concern (Role, via ModelDrivenApiRole)
 
-  test "a dummy-app model with an explicit concern (Role, via ModelDrivenApiRole) keeps its customized json_attrs -- the default does not clobber or survive underneath it" do
+  test "MDA-105 a dummy-app model with an explicit concern (Role, via ModelDrivenApiRole) keeps its customized json_attrs -- the default does not clobber or survive underneath it" do
     assert_equal %i[created_at lock_version updated_at], Role.json_attrs[:except].sort
     assert_equal [users: {only: [:id]}], Role.json_attrs[:include]
     refute_equal({except: []}, Role.json_attrs)
   end
 
-  test "a dummy-app model with an explicit concern (Role, via ModelDrivenApiRole) still lands json_attrs as an own method" do
+  test "MDA-105 a dummy-app model with an explicit concern (Role, via ModelDrivenApiRole) still lands json_attrs as an own method" do
     assert_includes Role.instance_methods(false), :json_attrs
   end
 
   # abstract/STI exclusion
 
-  test "abstract/STI exclusion: ApplicationRecord itself never receives the default (abstract_class)" do
+  test "MDA-105 abstract/STI exclusion: ApplicationRecord itself never receives the default (abstract_class)" do
     assert_equal true, ApplicationRecord.abstract_class?
     assert_equal false, ApplicationRecord.include?(ModelDrivenApiDefaultJsonAttrs)
   end

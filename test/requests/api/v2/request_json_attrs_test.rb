@@ -13,7 +13,7 @@ class Api::V2::RequestJsonAttrsRequestTest < ActionDispatch::IntegrationTest
 
   def body = JSON.parse(response.body)
 
-  test "never runs destroy named in a[methods]" do
+  test "MDA-110 never runs destroy named in a[methods]" do
     get "/api/v2/roles/#{@role.id}", params: {a: {only: %w[id], methods: %w[destroy]}}, headers: @headers
 
     assert_response :ok
@@ -21,7 +21,7 @@ class Api::V2::RequestJsonAttrsRequestTest < ActionDispatch::IntegrationTest
     assert_equal true, Role.exists?(@role.id)
   end
 
-  test "never runs destroy named as an include" do
+  test "MDA-110 never runs destroy named as an include" do
     get "/api/v2/roles/#{@role.id}", params: {a: {only: %w[id], include: {destroy: {only: %w[id]}}}}, headers: @headers
 
     assert_response :ok
@@ -29,7 +29,7 @@ class Api::V2::RequestJsonAttrsRequestTest < ActionDispatch::IntegrationTest
     assert_equal true, Role.exists?(@role.id)
   end
 
-  test "never runs destroy from the index either" do
+  test "MDA-110 never runs destroy from the index either" do
     get "/api/v2/roles", params: {a: {only: %w[id], methods: %w[destroy]}}, headers: @headers
 
     assert_response :ok
@@ -37,14 +37,14 @@ class Api::V2::RequestJsonAttrsRequestTest < ActionDispatch::IntegrationTest
     assert_equal 1, Role.count
   end
 
-  test "does not serve framework methods such as attributes" do
+  test "MDA-110 does not serve framework methods such as attributes" do
     get "/api/v2/users/#{@user.id}", params: {a: {only: %w[id], methods: %w[attributes]}}, headers: @headers
 
     assert_response :ok
     assert_equal({"id" => @user.id}, body)
   end
 
-  test "still serves columns and real associations the client asks for" do
+  test "MDA-112 still serves columns and real associations the client asks for" do
     @user.roles << @role
     get "/api/v2/users/#{@user.id}", params: {a: {only: %w[id email], include: {roles: {only: %w[name]}}}},
       headers: @headers
@@ -52,7 +52,7 @@ class Api::V2::RequestJsonAttrsRequestTest < ActionDispatch::IntegrationTest
     assert_equal({"id" => @user.id, "email" => @user.email, "roles" => [{"name" => "Reader"}]}, body)
   end
 
-  test "applies the same rules to the record an update renders" do
+  test "MDA-110 applies the same rules to the record an update renders" do
     put "/api/v2/roles/#{@role.id}", params: {role: {name: "Editor"}, a: {only: %w[id name], methods: %w[destroy]}},
       headers: @headers, as: :json
 
