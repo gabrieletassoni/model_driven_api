@@ -1,7 +1,10 @@
 # require 'model_driven_api/version'
 class Api::V2::InfoController < Api::V2::ApplicationController
   # Info uses a different auth method: username and password
+  # version is public; openapi/swagger need a User (MDA-097, #23): a JWT, or the signed-in Devise
+  # session of the same host (thecore_ui_commons' Swagger page fetches the spec same-origin).
   skip_before_action :authenticate_request, only: [:version, :swagger, :openapi], raise: false
+  before_action :authenticate_openapi_request, only: [:swagger, :openapi]
   skip_before_action :extract_model, except: [:heartbeat, :ntp, :translations], raise: false
 
   # api :GET, '/api/v2/info/version', "Just prints the APPVERSION."
@@ -36,7 +39,10 @@ class Api::V2::InfoController < Api::V2::ApplicationController
 
   # GET '/api/v2/info/translations'
   def translations
-    render json: I18n.t(".", locale: (params[:locale].presence || :it)).to_json, status: 200
+    # An unavailable locale falls back to the default one, it (MDA-101).
+    locale = params[:locale].presence&.to_s
+    locale = :it unless locale && I18n.available_locales.map(&:to_s).include?(locale)
+    render json: I18n.t(".", locale: locale).to_json, status: 200
   end
 
   # GET '/api/v2/info/schema'
@@ -137,5 +143,14 @@ class Api::V2::InfoController < Api::V2::ApplicationController
       (result[ns] ||= {})[key] = ThecoreSettings::Setting.secret_key?(key) ? nil : raw
     end
     render json: pivot.to_json, status: 200
+  end
+
+  private
+
+  def authenticate_openapi_request
+    session_user = request.env["warden"]&.user(:user)
+    return @current_user = session_user if session_user.respond_to?(:active_for_authentication?) && session_user.active_for_authentication?
+
+    authenticate_request
   end
 end

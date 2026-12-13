@@ -59,7 +59,7 @@ Every `ThecoreSettings::Setting` as `{ ns => { key => raw } }`, authenticated. A
 
 ## OpenAPI / Swagger self-generation
 
-`GET /api/v2/info/openapi` (alias `/swagger`) and `GET /api/v3/info/openapi` (alias `/swagger`) each generate a full OpenAPI 3.0 spec. Neither endpoint requires authentication.
+`GET /api/v2/info/openapi` (alias `/swagger`) and `GET /api/v3/info/openapi` (alias `/swagger`) each generate a full OpenAPI 3.0 spec. Both need a User (3.25.0, MDA-097): a JWT, or a signed-in Devise session of the same host (`authenticate_openapi_request` reads `request.env["warden"].user(:user)`), so thecore_ui_commons' Swagger page keeps working for signed-in users; `info/version` stays public. `info/translations` falls back to `it` for an unavailable locale (MDA-101).
 
 The generation logic lives in two plain Ruby classes extracted from the info controllers:
 

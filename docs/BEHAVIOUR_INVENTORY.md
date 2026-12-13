@@ -816,8 +816,9 @@ warning when reduced (never an exception, also when the database can't be asked)
 `Api::V2::InfoController` (`version`, `roles`, `heartbeat`, `ntp`, `raw_sql` (in
 [raw/sql](#rawsql)), `translations`, `schema`, `dsl`, `settings`, `openapi` alias `swagger`),
 `Api::V3::InfoController` (`openapi`/`swagger` only), `ModelDrivenApi.app_version`, `Api::OpenApi::Base`,
-`::V2`, `::V3` (`lib/api/open_api/`). `version`, `swagger`, `openapi` skip authentication; the others
-authenticate as any request (subjects only on `ntp`, MDA-070).
+`::V2`, `::V3` (`lib/api/open_api/`). `version` skips authentication; `swagger`/`openapi` take a JWT or a
+signed-in Devise session (`authenticate_openapi_request`, 3.25.0); the others authenticate as any
+request (subjects only on `ntp`, MDA-070).
 
 Callers: no frontend reads `info/openapi`; thecore_ui_commons' own `/info/swagger` page redirects to
 it (UIC-005); `info/version` is read by support and the Labs version checks (`GET
@@ -826,26 +827,30 @@ it (UIC-005); `info/version` is read by support and the Labs version checks (`GE
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-096 | host contract | confirmed | existing, not id-named: `test/requests/api/v3/info_test.rb` |
-| MDA-097 | security | disputed: [#23](https://github.com/gabrieletassoni/model_driven_api/issues/23) | existing, not id-named: `test/requests/api/v3/info_test.rb` |
-| MDA-098 | security | confirmed | existing, not id-named: `test/requests/api/v3/info_test.rb` |
-| MDA-099 | host contract | confirmed | existing, not id-named: `test/requests/api/v3/info_test.rb` |
-| MDA-100 | host contract | confirmed | existing, not id-named: `test/requests/api/subject_session_refusals_test.rb` |
-| MDA-101 | other | disputed: [#23](https://github.com/gabrieletassoni/model_driven_api/issues/23) | |
-| MDA-102 | security | confirmed | existing, not id-named: `test/initializers/default_json_attrs_test.rb` |
-| MDA-103 | security | confirmed | existing, not id-named: `test/initializers/default_json_attrs_test.rb` |
-| MDA-104 | security | confirmed | existing, not id-named: `test/requests/api/info_settings_test.rb` |
+| MDA-096 | host contract | confirmed | `test/requests/api/v3/info_test.rb` |
+| MDA-097 | security | confirmed | `test/requests/api/info_endpoints_test.rb` |
+| MDA-098 | security | confirmed | `test/requests/api/v3/info_test.rb` |
+| MDA-099 | host contract | confirmed | `test/requests/api/v3/info_test.rb` |
+| MDA-100 | host contract | confirmed | `test/requests/api/info_endpoints_test.rb` |
+| MDA-101 | other | confirmed | `test/requests/api/info_endpoints_test.rb` |
+| MDA-102 | security | confirmed | `test/initializers/default_json_attrs_test.rb` |
+| MDA-103 | security | confirmed | `test/initializers/default_json_attrs_test.rb` |
+| MDA-104 | security | confirmed | `test/requests/api/info_settings_test.rb` |
 
 **MDA-096 Version.** Given a `version` file in `Rails.root` containing `"3.23.95\n"`, when `GET
 /api/v2|v3/info/version` without a token, then 200 `{"version":"3.23.95"}`; without the file,
 `{"version":null}`.
 
-**MDA-097 OpenAPI without authentication.** *Today*: Given no token, when `GET /api/v2/info/openapi` (or
-`swagger`, or v3), then 200 with an OpenAPI 3.0.0 document: `info.title` `"<main.app_name> API"`
-(`" API"` when unset), `servers[0].url` `<scheme>://<host>:<port>/api/v2` (v3: `/api/v3`), bearer
-security, and paths for every `ApplicationRecord` subclass (columns and types, CRUD, search, custom
-actions from `Endpoints::<Model>.instance_methods(false)` and their `desc`), `/authenticate`,
-`/raw/sql`, `/info/*`. Generating it instantiates every model (`Model.new`). *Intended* (maintainer, 2026-12-13, [#23](https://github.com/gabrieletassoni/model_driven_api/issues/23)): authentication required (a JWT or a signed-in Devise session); `version` stays public.
+**MDA-097 OpenAPI needs a User.** Given no token, when `GET /api/v2/info/openapi` (or `swagger`, or
+v3), then 401; given a valid JWT, or a signed-in Devise session of an active user on the same host
+(thecore_ui_commons' Swagger page fetches the spec same-origin), then 200 with an OpenAPI 3.0.0
+document: `info.title` `"<main.app_name> API"` (`" API"` when unset), `servers[0].url`
+`<scheme>://<host>:<port>/api/v2` (v3: `/api/v3`), bearer security, and paths for every
+`ApplicationRecord` subclass (columns and types, CRUD, search, custom actions from
+`Endpoints::<Model>.instance_methods(false)` and their `desc`), `/authenticate`, `/raw/sql`,
+`/info/*`. Generating it instantiates every model (`Model.new`). A locked user's session gets 401.
+`info/version` stays public. Fixed in 3.25.0 ([#23](https://github.com/gabrieletassoni/model_driven_api/issues/23)): before it, the document (every table,
+column and custom action of the installation) was public.
 
 **MDA-098 Roles.** Given any authenticated user, when `GET /api/v2|v3/info/roles`, then 200 with every
 Role (`Role.all.to_json`, all columns), no CanCan check.
@@ -857,9 +862,10 @@ default serializable hash: `id, email, created_at, updated_at, admin, lock_versi
 **MDA-100 Server clock.** Given an authenticated user or subject, then 200
 `{"server_time_utc":"2026-12-13T10:26:10.224Z"}`.
 
-**MDA-101 Translations.** *Today*: Given `GET /api/v2/info/translations`, then 200 with the whole I18n tree of
+**MDA-101 Translations.** Given `GET /api/v2/info/translations`, then 200 with the whole I18n tree of
 `locale` (default `it`, e.g. `{"ransack":{"search":"cerca",...}}`); `locale=en` the English tree;
-an unavailable locale (`xx`) → `I18n::InvalidLocale`, 500. *Intended* (maintainer, 2026-12-13, [#23](https://github.com/gabrieletassoni/model_driven_api/issues/23)): falls back to the default locale (`it`).
+an unavailable locale (`xx`) answers the `it` tree. Fixed in 3.25.0 ([#23](https://github.com/gabrieletassoni/model_driven_api/issues/23)): before it,
+`I18n::InvalidLocale`, a 500.
 
 **MDA-102 Schema.** Given an authenticated user, then 200 with, for each `ApplicationRecord` subclass
 the user `can? :read` (class level), its column names and types except `*_id`, its `has_many`,

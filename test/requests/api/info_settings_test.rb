@@ -12,7 +12,7 @@ class ApiInfoSettingsTest < ActionDispatch::IntegrationTest
   end
 
   %w[v2 v3].each do |version|
-    test "#{version} keeps the secret keys with a null value and the other values as they are" do
+    test "MDA-104 #{version} keeps the secret keys with a null value and the other values as they are" do
       get "/api/#{version}/info/settings", headers: auth_headers_for(@user)
 
       assert_response 200

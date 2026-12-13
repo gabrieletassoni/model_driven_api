@@ -520,10 +520,10 @@ All info endpoints are available under both `/api/v2/info/` and `/api/v3/info/`.
 | `GET /info/roles` | Yes | All roles |
 | `GET /info/schema` | Yes | DB schema for models the user can read |
 | `GET /info/dsl` | Yes | `json_attrs` DSL for each model |
-| `GET /info/translations` | Yes | Full i18n tree (`?locale=en`) |
+| `GET /info/translations` | Yes | Full i18n tree (`?locale=en`; an unavailable locale answers `it`) |
 | `GET /info/settings` | Yes | All `ThecoreSettings::Setting` values |
 | `GET /info/raw_sql` | Yes | Whether `raw/sql` runs under the `thecore_raw` role: `{ protection: full\|reduced, reasons, enforce }` |
-| `GET /info/swagger` | No | OpenAPI 3.0 spec (alias: `/info/openapi`) |
+| `GET /info/swagger` | Yes (JWT or signed-in session) | OpenAPI 3.0 spec (alias: `/info/openapi`) |
 
 The v2 and v3 swagger specs are different — v2 documents plain JSON CRUD + Ransack + search + bulk ops; v3 documents JSON:API envelopes + filter/sort/page params + 204 on delete.
 
