@@ -1096,14 +1096,14 @@ only). Callers: every host boots it; no host calls `enforce_utc!` or sets a non-
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| MDA-130 | host contract | confirmed | existing, not id-named: `test/initializers/utc_time_zone_test.rb` |
-| MDA-131 | host contract | confirmed | existing, not id-named: `test/initializers/utc_time_zone_test.rb` |
-| MDA-132 | host contract | confirmed | |
-| MDA-133 | host contract | confirmed | |
-| MDA-134 | security | disputed: [#26](https://github.com/gabrieletassoni/model_driven_api/issues/26) | |
-| MDA-135 | host contract | confirmed | |
-| MDA-136 | host contract | confirmed | existing, not id-named: `test/lib/self_contained_require_test.rb`, `test/gemspec_test.rb` |
-| MDA-137 | host contract | confirmed | |
+| MDA-130 | host contract | confirmed | `test/initializers/utc_time_zone_test.rb` |
+| MDA-131 | host contract | confirmed | `test/initializers/utc_time_zone_test.rb` |
+| MDA-132 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
+| MDA-133 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
+| MDA-134 | security | confirmed | `test/initializers/boot_and_host_config_test.rb` |
+| MDA-135 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
+| MDA-136 | host contract | confirmed | `test/lib/self_contained_require_test.rb` |
+| MDA-137 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
 
 **MDA-130 UTC only.** Given `config.time_zone` other than `UTC`/`Etc/UTC`, or
 `config.active_record.default_timezone` other than unset/`:utc`, then boot fails with `ArgumentError`
@@ -1120,19 +1120,23 @@ and parsed as JSON.
 `User`/`Role`/`PushSubscriber`/`PushMessage` their concerns (MDA-106); every `ApplicationRecord`
 subclass gets the default `json_attrs` as it is defined (`to_prepare`, before eager load).
 
-**MDA-134 CORS for the whole host.** *Today*: Every host request (not only `/api`) passes `Rack::Cors`
-inserted first: any origin (`*`), every path, methods GET POST PUT PATCH DELETE OPTIONS HEAD, the
-request headers `accept app authorization cache-control client-security-token content-type dnt
-enc-data if-modified-since keep-alive lang origin session-id token user-agent user-data
-x-requested-with`, exposed `authorization content-length token`, `max_age` 600, no credentials. Boot
-prints `Loading CORS` to standard output. *Intended* (maintainer, 2026-12-13, [#26](https://github.com/gabrieletassoni/model_driven_api/issues/26)): origins from `CORS_ORIGINS` (default `*`), resources `/api/*`, `/cable`, `/rails/active_storage/*` (FEs fetch blobs, survey 2026-12-13); no `puts`.
+**MDA-134 CORS for the API paths.** Every host request passes `Rack::Cors` inserted first, with one
+rule for `/api/*`, `/cable` and `/rails/active_storage/*` (under `RAILS_RELATIVE_URL_ROOT`; the MyTask
+frontends `fetch()` Active Storage blobs cross-origin): origins from `CORS_ORIGINS` (comma-separated
+exact origins, read on each request; unset, blank or `*`: any origin), the allowed origin echoed in
+`Access-Control-Allow-Origin`, methods GET POST PUT PATCH DELETE OPTIONS HEAD, the request headers
+`accept app authorization cache-control client-security-token content-type dnt enc-data
+if-modified-since keep-alive lang origin session-id token user-agent user-data x-requested-with`,
+exposed `authorization content-length token`, `max_age` 600, no credentials; other paths
+(`/users/sign_in`) get no CORS headers. Boot prints nothing. Fixed in 3.25.0 ([#26](https://github.com/gabrieletassoni/model_driven_api/issues/26)): before
+it, any origin on every path of the host (`*`), and boot printed `Loading CORS`.
 
 **MDA-135 Global behaviour for the host's code.** `wrap_parameters format: [:json]` for every host
 controller; `ActiveModel::Serialization#serializable_hash` prepended (MDA-113) and `AutoIncludeJson`
 prepended to every `ActiveRecord::Base` and `Relation` (MDA-124), RailsAdmin and host code included.
 
 **MDA-136 Self-contained require.** `require "model_driven_api"` in a fresh process defines `JSONAPI::Serializer`,
-`Pagy`, `Kaminari`, `Ransack`, `SimpleCommand`, `JWT`, `ThecoreAuthCommons`, `PgQuery` and
+`Pagy`, `Kaminari`, `Ransack`, `SimpleCommand`, `JWT`, `ThecoreAuthCommons`, `PgQuery`, `PG` and
 `HttpAcceptLanguage`, without the host's Gemfile listing them.
 
 **MDA-137 Per-request state.** `ModelDrivenApi::Current.dropped_json_attrs` is reset after every

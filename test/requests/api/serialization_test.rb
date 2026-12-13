@@ -9,9 +9,12 @@ class SerializationTest < ActionDispatch::IntegrationTest
   end
 
   test "MDA-106 the gem's own model shapes" do
-    assert_equal %i[lock_version updated_at], User.json_attrs[:except]
+    # (a subset: other tests' anonymous subclasses may add to the shared class attribute)
+    assert_empty %i[lock_version updated_at] - User.json_attrs[:except]
     assert_equal [:roles], User.json_attrs[:include]
-    assert_equal({except: %i[p256dh auth], include: {user: {only: %i[id email name surname]}}}, PushSubscriber.json_attrs.slice(:except, :include))
+    assert_empty %i[p256dh auth] - PushSubscriber.json_attrs[:except]
+    assert_equal({user: {only: %i[id email name surname]}}, PushSubscriber.json_attrs[:include])
+    assert_equal %i[p256dh auth], PushSubscriber.write_only_attributes
     assert_equal({sender: {only: %i[id email name surname]}}, PushMessage.json_attrs[:include])
     assert_equal :destroy, User.reflect_on_association(:used_tokens).options[:dependent]
   end

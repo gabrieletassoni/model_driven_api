@@ -44,6 +44,16 @@ require "api/v3/serializer_factory"
 module ModelDrivenApi
   UTC_ZONE_NAMES = %w[UTC Etc/UTC].freeze
 
+  # The paths CORS opens to other origins (MDA-134), under RAILS_RELATIVE_URL_ROOT.
+  CORS_PATHS = %w[/api/* /cable /rails/active_storage/*].freeze
+
+  # Whether a cross-origin request from +origin+ is allowed: CORS_ORIGINS (comma-separated exact
+  # origins), unset, blank or containing `*` meaning any origin.
+  def self.cors_origin_allowed?(origin)
+    allowed = ENV["CORS_ORIGINS"].to_s.split(",").map(&:strip).reject(&:empty?)
+    allowed.empty? || allowed.include?("*") || allowed.include?(origin.to_s)
+  end
+
   # The host app's deployed version: the `version` file in its root (Thecore release convention —
   # CI builds and deploys when it changes; the image is `ADD . /app`, so it ships in Rails.root).
   # nil when the app has no such file. Served by GET /api/v2|v3/info/version.
