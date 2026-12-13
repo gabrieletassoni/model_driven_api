@@ -143,6 +143,12 @@ SESSION_TIMEOUT_IN_MINUTES=31
 
 # Session mode: "false" enables token blacklisting
 ALLOW_MULTISESSIONS=true
+
+# CORS (3.25.0): origins allowed on /api/*, /cable and /rails/active_storage/*; unset = any origin
+CORS_ORIGINS=https://frontend.example.com,http://localhost:5173
+
+# Largest v3 page[size] (3.25.0)
+MODEL_DRIVEN_API_MAX_PAGE_SIZE=1000
 ```
 
 Frontend env vars (example for Vite):

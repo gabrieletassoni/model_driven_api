@@ -28,7 +28,7 @@ config/
   routes.rb                       # /api/v2/* and /api/v3/* routes
   initializers/
     after_initialize_for_model_driven_api.rb
-    cors_api_thecore.rb           # rack-cors setup
+    cors_api_thecore.rb           # rack-cors: /api/*, /cable, /rails/active_storage/*, origins from CORS_ORIGINS
     auto_include_json.rb
     wrap_parameters.rb
     time_with_zone.rb
@@ -212,6 +212,9 @@ end
 | `ENTRA_CLIENT_ID/SECRET/TENANT_ID` | — | Enables Microsoft OAuth routes |
 | `GOOGLE_CLIENT_ID/SECRET` | — | Enables Google OAuth routes |
 | `RAILS_RELATIVE_URL_ROOT` | `/` | Scope prefix for all routes |
+| `CORS_ORIGINS` | unset (any origin) | Comma-separated origins allowed cross-origin on `/api/*`, `/cable`, `/rails/active_storage/*` (3.25.0) |
+| `MODEL_DRIVEN_API_MAX_PAGE_SIZE` | `1000` | Largest v3 `page[size]` (3.25.0) |
+| `RAW_SQL_ALLOW_REDUCED` | unset | `true`: raw/sql runs under reduced protection instead of answering `protection_reduced` (3.25.0) |
 
 ## Testing
 

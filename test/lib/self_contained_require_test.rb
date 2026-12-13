@@ -8,7 +8,7 @@ require "open3"
 # Api::V3::SerializerFactory::JSONAPI". Checked in a fresh process, outside the dummy's
 # Bundler.require (same trap as pagy, see docs/agents/request-pipeline.md).
 class SelfContainedRequireTest < ActiveSupport::TestCase
-  test "require \"model_driven_api\" (as a host app loads it) loads the runtime dependencies it references" do
+  test "MDA-136 require \"model_driven_api\" (as a host app loads it) loads the runtime dependencies it references" do
     script = <<~RUBY
       require "rails"
       require "active_record/railtie"
