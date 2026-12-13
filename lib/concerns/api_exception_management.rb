@@ -29,6 +29,14 @@ module ApiExceptionManagement
             # Rescue Stale Object in Optimistick locking with stale!
             rescue_from ActiveRecord::StaleObjectError, with: :stale!
             rescue_from EndpointValidationError, with: :endpoint_invalid!
+            # A body Rails can't parse (malformed JSON, a duplicate key under json 3) is the client's
+            # mistake: 400, never the catch-all 500 (MDA-138).
+            rescue_from ActionDispatch::Http::Parameters::ParseError, with: :unparsable_body!
+        end
+
+        def unparsable_body! exception = ActionDispatch::Http::Parameters::ParseError.new
+            Rails.logger.info("Unparsable request body: #{exception.message}")
+            return api_error status: 400, errors: "The request body is not valid JSON"
         end
 
         # api_error takes keywords only, so it can't be a rescue_from handler itself.

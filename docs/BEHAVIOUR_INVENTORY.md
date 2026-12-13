@@ -161,7 +161,9 @@ expired token stays expired.
 **MDA-016 Single session (`ALLOW_MULTISESSIONS="false"`).** Given single session, then every encoded
 token is stored in `used_tokens` (`is_valid: true`), a token absent from it or `is_valid: false` is
 refused (401), and a login (password, LDAP or OAuth) retires every earlier token of that user before
-issuing its own, which works on first use. Fixed in 3.25.0 ([#10](https://github.com/gabrieletassoni/model_driven_api/issues/10)): before it, the login
+issuing its own, which works on first use. A new token's row is saved once (one run of the model's
+save callbacks; fixed in 3.25.1: 3.25.0 saved it twice, so a host broadcasting record changes
+announced each token as a create and an update). Fixed in 3.25.0 ([#10](https://github.com/gabrieletassoni/model_driven_api/issues/10)): before it, the login
 invalidated its own token too, so the JWT it returned answered 401 on first use.
 
 **MDA-017 Single session: one live token per session.** Given single session, when an authenticated
@@ -1039,9 +1041,9 @@ merge, arrays extended).
 ## Error answers
 
 `ApiExceptionManagement` (`lib/concerns/api_exception_management.rb`), included by every controller
-of the gem (and so by mytask's Gantt controllers): the `rescue_from` map, registered **only when
-`Rails.env.production?`**, and the helpers `api_error`, `unauthenticated!`, `unauthorized!`,
-`not_found!`, `invalid!`, `not_unique!`, `stale!`, `endpoint_invalid!`, `fivehundred!`, which actions
+of the gem (and so by mytask's Gantt controllers): the `rescue_from` map, registered in every
+environment but development (MDA-126), and the helpers `api_error`, `unauthenticated!`, `unauthorized!`,
+`not_found!`, `invalid!`, `not_unique!`, `stale!`, `endpoint_invalid!`, `unparsable_body!`, `fivehundred!`, which actions
 also call directly in every environment. Callers: every frontend reads `{"error": ...}`; Bancolini's
 test environment maps `AuthenticateUser::AccessDenied` to 401 itself (`config/environments/test.rb:86`).
 
@@ -1051,6 +1053,7 @@ test environment maps `AuthenticateUser::AccessDenied` to 401 itself (`config/en
 | MDA-127 | host contract | confirmed | `test/requests/api/error_answers_test.rb` |
 | MDA-128 | security | confirmed | `test/requests/api/error_answers_test.rb` |
 | MDA-129 | other | confirmed | `test/requests/api/error_answers_test.rb` |
+| MDA-138 | host contract | confirmed | `test/requests/api/error_answers_test.rb` |
 
 **MDA-126 Every environment but development.** Given `RAILS_ENV` other than development (test and
 production), then the `rescue_from` map answers (MDA-127); in development no handler is registered
@@ -1080,6 +1083,12 @@ before it, the 500 carried `exception.message` (tables, constraints, SQL, code).
 **MDA-129 `api_error` bodies.** `api_error(status:, errors:)` renders `{"error": <string>}`: an
 `ActiveModel::Errors` as `full_messages.join(", ")`, an array joined with `", "`, anything else as
 given; blank errors → `head status` with no body.
+
+**MDA-138 A body that can't be parsed is a 400.** Given a request whose JSON body Rails can't parse
+(malformed JSON such as `{"role":{"name":"a",`, or a duplicate key such as two `email` under `auth`,
+refused by json 3), then 400 `{"error":"The request body is not valid JSON"}`, the parser's message
+only logged, and a login with such a body issues no `Token`. Fixed in 3.25.1: in 3.25.0 the
+catch-all answered 500 (before 3.25.0 Rails' own handling answered 400 outside production).
 
 
 ## Boot-time invariants and host-wide configuration

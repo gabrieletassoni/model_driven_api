@@ -6,9 +6,15 @@ class JsonWebToken
     def encode(payload, expiry = session_minutes.minutes.from_now.to_i)
       result = ::JWT.encode(payload.merge(exp: expiry), signing_key)
       # Single session (ALLOW_MULTISESSIONS=false) stores every token, to check it is still valid.
-      # Two tokens of the same user in the same second are identical: the row is valid again.
-      UsedToken.find_or_create_by(token: result, user_id: payload[:user_id]).update!(is_valid: true) if single_session?
+      # Two tokens of the same user in the same second are identical: the row is valid again. A new row
+      # is saved once (a second, no-op save would run the save callbacks again, MDA-016).
+      store_used_token(result, payload[:user_id]) if single_session?
       result
+    end
+
+    def store_used_token(token, user_id)
+      row = UsedToken.create_with(is_valid: true).find_or_create_by!(token: token, user_id: user_id)
+      row.update!(is_valid: true) unless row.is_valid
     end
 
     def decode(token)
