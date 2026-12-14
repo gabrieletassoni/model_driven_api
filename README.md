@@ -144,7 +144,8 @@ SESSION_TIMEOUT_IN_MINUTES=31
 # Session mode: "false" enables token blacklisting
 ALLOW_MULTISESSIONS=true
 
-# CORS (3.25.0): origins allowed on /api/*, /cable and /rails/active_storage/*; unset = any origin
+# CORS (3.25.0): origins allowed on /api/*, /cable, /rails/active_storage/* and (3.25.2) the Active Storage
+# routes under config.active_storage.routes_prefix (/blobs/*, /disk/*, /representations/* with prefix "/"); unset = any origin
 CORS_ORIGINS=https://frontend.example.com,http://localhost:5173
 
 # Largest v3 page[size] (3.25.0)

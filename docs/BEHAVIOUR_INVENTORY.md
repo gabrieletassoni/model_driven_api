@@ -1109,7 +1109,7 @@ only). Callers: every host boots it; no host calls `enforce_utc!` or sets a non-
 | MDA-131 | host contract | confirmed | `test/initializers/utc_time_zone_test.rb` |
 | MDA-132 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
 | MDA-133 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
-| MDA-134 | security | confirmed | `test/initializers/boot_and_host_config_test.rb` |
+| MDA-134 | security | confirmed | `test/initializers/boot_and_host_config_test.rb`, `test/initializers/cors_active_storage_test.rb` |
 | MDA-135 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
 | MDA-136 | host contract | confirmed | `test/lib/self_contained_require_test.rb` |
 | MDA-137 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
@@ -1130,15 +1130,25 @@ and parsed as JSON.
 subclass gets the default `json_attrs` as it is defined (`to_prepare`, before eager load).
 
 **MDA-134 CORS for the API paths.** Every host request passes `Rack::Cors` inserted first, with one
-rule for `/api/*`, `/cable` and `/rails/active_storage/*` (under `RAILS_RELATIVE_URL_ROOT`; the MyTask
-frontends `fetch()` Active Storage blobs cross-origin): origins from `CORS_ORIGINS` (comma-separated
+rule for `/api/*`, `/cable` and `/rails/active_storage/*` (under `RAILS_RELATIVE_URL_ROOT`), plus
+`<prefix>/blobs/*`, `<prefix>/disk/*` and `<prefix>/representations/*` for the host's
+`config.active_storage.routes_prefix` as its config initializers leave it (thecore_backend_commons sets
+it to `RAILS_RELATIVE_URL_ROOT`: `/` or `""` give `/blobs/*`, `/disk/*`, `/representations/*`; unset or
+`/rails/active_storage` add nothing; `ModelDrivenApi.cors_paths`). The MyTask frontends `fetch()`
+Active Storage blobs cross-origin: given a blob, `GET /blobs/redirect/<signed_id>/report.pdf` with
+`Origin: https://fe.example.com` answers 302 with `Access-Control-Allow-Origin: https://fe.example.com`,
+and the `/disk/...` file it redirects to answers 200 with the same CORS headers (the same with the
+default prefix under `/rails/active_storage/`). Origins come from `CORS_ORIGINS` (comma-separated
 exact origins, read on each request; unset, blank or `*`: any origin), the allowed origin echoed in
 `Access-Control-Allow-Origin`, methods GET POST PUT PATCH DELETE OPTIONS HEAD, the request headers
 `accept app authorization cache-control client-security-token content-type dnt enc-data
 if-modified-since keep-alive lang origin session-id token user-agent user-data x-requested-with`,
 exposed `authorization content-length token`, `max_age` 600, no credentials; other paths
 (`/users/sign_in`) get no CORS headers. Boot prints nothing. Fixed in 3.25.0 ([#26](https://github.com/gabrieletassoni/model_driven_api/issues/26)): before
-it, any origin on every path of the host (`*`), and boot printed `Loading CORS`.
+it, any origin on every path of the host (`*`), and boot printed `Loading CORS`. Fixed in 3.25.2
+([#38](https://github.com/gabrieletassoni/model_driven_api/issues/38)): before it, the Active Storage
+rule was only `/rails/active_storage/*`, so with the SPOT prefix `/` the blob redirect and the disk file
+got no CORS headers from the backend.
 
 **MDA-135 Global behaviour for the host's code.** `wrap_parameters format: [:json]` for every host
 controller; `ActiveModel::Serialization#serializable_hash` prepended (MDA-113) and `AutoIncludeJson`

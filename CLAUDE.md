@@ -77,6 +77,7 @@ Tests run on PostgreSQL only, never SQLite, minitest only (no RSpec since 3.24.0
 - `ApiExceptionManagement` handlers answer in every environment but development (3.25.0); the `StandardError` catch-all is declared **first**; a 500 is always `{"error":"Internal server error","request_id":...}` (the message only logged). Never map `NoMethodError`.
 - `append_migrations` compares roots with `==`, never `.match`.
 - **Never add host-app models or tables to the dummy app**; regenerate its schema from the dependency chain.
+- CORS (MDA-134) has a single owner, this gem: `config/initializers/cors_api_thecore.rb` covers `ModelDrivenApi.cors_paths` (`/api/*`, `/cable`, `/rails/active_storage/*` and the Active Storage routes under the host's `config.active_storage.routes_prefix`, `/` on SPOT hosts via thecore_backend_commons), read when the middleware stack is built. A path a frontend `fetch()`es cross-origin goes there, never into an nginx in front of the backend.
 - Secret scanning push protection: if it fires on a real secret, remove it and rotate; never bypass it.
 - Keep this file or the `docs/agents/` file it points to accurate whenever the behaviour it describes changes.
 
