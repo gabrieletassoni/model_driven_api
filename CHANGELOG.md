@@ -1,3 +1,17 @@
+## [3.25.2] - 2026-12-14
+
+### Fixed
+- CORS now covers Active Storage under the host's `config.active_storage.routes_prefix` (MDA-134,
+  [#38](https://github.com/gabrieletassoni/model_driven_api/issues/38)): `<prefix>/blobs/*`,
+  `<prefix>/disk/*` and `<prefix>/representations/*` are added to `/api/*`, `/cable` and
+  `/rails/active_storage/*` (kept). thecore_backend_commons sets the prefix to `RAILS_RELATIVE_URL_ROOT`
+  (`/` on SPOT installations), so the blobs the MyApp planner and maintenance frontends `fetch()` live
+  at `/blobs/redirect/...` and `/disk/...`, which until now got CORS headers only from the nginx in
+  front of the backend. Both the 302 redirect and the disk file answer with the CORS headers. The
+  paths are read when Rails builds the middleware stack, after every config initializer
+  (`ModelDrivenApi.cors_paths`). With this, the backend can be CORS's single owner and nginx no longer
+  needs a CORS block.
+
 ## [3.25.1] - 2026-12-13
 
 ### Fixed
