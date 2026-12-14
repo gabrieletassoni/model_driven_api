@@ -47,6 +47,24 @@ module ModelDrivenApi
 
   # The paths CORS opens to other origins (MDA-134), under RAILS_RELATIVE_URL_ROOT.
   CORS_PATHS = %w[/api/* /cable /rails/active_storage/*].freeze
+  # Active Storage's default routes prefix, and the routes under it a frontend fetch()es: the blob
+  # redirect, the Disk service file it redirects to, and variant representations.
+  ACTIVE_STORAGE_DEFAULT_PREFIX = "/rails/active_storage".freeze
+  ACTIVE_STORAGE_CORS_ROUTES = %w[blobs disk representations].freeze
+
+  # The paths CORS covers (MDA-134, #38): CORS_PATHS under +root+ (RAILS_RELATIVE_URL_ROOT), plus
+  # the Active Storage routes under the host's +active_storage_prefix+
+  # (config.active_storage.routes_prefix, which thecore_backend_commons sets to
+  # RAILS_RELATIVE_URL_ROOT: "/" or "" give /blobs/*, /disk/*, /representations/*). nil or the
+  # default prefix add nothing: /rails/active_storage/* already covers them.
+  def self.cors_paths(root:, active_storage_prefix:)
+    root = root.to_s.chomp("/")
+    paths = CORS_PATHS.map { |path| "#{root}#{path}" }
+    prefix = active_storage_prefix.nil? ? ACTIVE_STORAGE_DEFAULT_PREFIX : active_storage_prefix.to_s.chomp("/")
+    return paths if prefix == ACTIVE_STORAGE_DEFAULT_PREFIX
+
+    (paths + ACTIVE_STORAGE_CORS_ROUTES.map { |route| "#{prefix}/#{route}/*" }).uniq
+  end
 
   # Whether a cross-origin request from +origin+ is allowed: CORS_ORIGINS (comma-separated exact
   # origins), unset, blank or containing `*` meaning any origin.
