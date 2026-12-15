@@ -54,9 +54,8 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     status, result, status_number = check_for_custom_action
     return render json: result, status: status_number.presence || 200 if status == true
 
-    # Authorized as loaded (above) and again as changed (MDA-040).
-    @record.assign_attributes(writable_attributes(jsonapi_attributes))
-    authorize! :update, @record
+    # Authorized as loaded (above) and again as changed, attribute by attribute (MDA-040, MDA-141).
+    assign_authorized!(@record, writable_attributes(jsonapi_attributes))
     @record.save!
     serializer = Api::V3::SerializerFactory.serializer_for(@model)
     render json: serializer.new(@record, **serializer_opts).serializable_hash, status: :ok

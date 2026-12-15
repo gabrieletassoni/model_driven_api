@@ -1,3 +1,22 @@
+## [3.26.0] - 2026-12-15
+
+### Fixed
+- The login email is stripped and downcased before the user lookup, which is case-insensitive on the
+  stored column too (MDA-139, [#39](https://github.com/gabrieletassoni/model_driven_api/issues/39)): `POST authenticate` with
+  `USER@EXAMPLE.COM` or `" user@example.com "` and the right password answers 200 again instead of
+  401, so it no longer counts towards thecore_auth_commons' per-IP failed-login limit.
+- `info/settings` gives a non-admin no namespace that holds a Secret key (`smtp`, `sql`, `oracle`,
+  `gaweb`, `smb`, the `*_share` ones, `vapid`): those are a connection's credentials (MDA-140,
+  [#40](https://github.com/gabrieletassoni/model_driven_api/issues/40)). An admin still gets every namespace, Secret values null. The frontends
+  read only `track` and `schedules`; the VAPID public key keeps its own public endpoint.
+
+### Added
+- Update (v2 `PUT`/`PATCH`, v3 `PATCH`, `update_multi`) authorizes each attribute it changes, and
+  each non-column key (association ids, nested attributes) before assigning it, so CanCanCan
+  attribute-level rules are enforced; `update_multi` saves record by record in one transaction (MDA-141,
+  [#41](https://github.com/gabrieletassoni/model_driven_api/issues/41)). Rules without attributes allow every attribute, as before.
+  Pair of thecore_auth_commons' self-editable User attributes (thecore_auth_commons#57).
+
 ## [3.25.2] - 2026-12-14
 
 ### Fixed

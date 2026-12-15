@@ -342,4 +342,21 @@ class AuthenticationJwtTest < ActionDispatch::IntegrationTest # rubocop:disable 
     assert_response :unauthorized
     assert_equal({ 'error' => 'OAuth authentication failed' }, response.parsed_body)
   end
+  test 'MDA-139 the login email is stripped and downcased: capitals or spaces log in, wrong password still 401' do
+    capitalized = create_user(email: 'mixed.case@example.com')
+    capitalized.update_column(:email, 'Mixed.Case@Example.com') # rubocop:disable Rails/SkipsModelValidations -- a legacy row
+    [@user.email.upcase, "  #{@user.email}  "].each do |email|
+      login(auth: { email: email, password: TestRecords::PASSWORD })
+
+      assert_response :ok, email
+      payload = JWT.decode(response.headers['Token'], ENV.fetch('SECRET_KEY_BASE', nil), true, algorithm: 'HS256').first
+      assert_equal @user.id, payload['user_id']
+    end
+    login(auth: { email: ' mixed.case@EXAMPLE.com', password: TestRecords::PASSWORD })
+
+    assert_response :ok
+    login(auth: { email: @user.email.upcase, password: 'wrong' })
+
+    assert_response :unauthorized
+  end
 end

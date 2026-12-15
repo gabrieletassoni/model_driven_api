@@ -329,7 +329,7 @@ module Api
           "/info/settings": {
             "get": {
               "summary": "Settings",
-              "description": "Returns the settings of the App",
+              "description": "Returns the settings of the App by namespace; a Secret setting is null, and a non-admin gets no namespace holding one (smtp, sql, SMB shares, vapid, ...)",
               "tags": ["Info"],
               "security": [
                 "bearerAuth": [],

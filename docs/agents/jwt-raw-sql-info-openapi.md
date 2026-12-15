@@ -55,7 +55,7 @@ Returns `{ version: ModelDrivenApi.app_version }` — the stripped contents of t
 
 ## `GET /api/v2|v3/info/settings`
 
-Every `ThecoreSettings::Setting` as `{ ns => { key => raw } }`, authenticated. A Secret setting (`ThecoreSettings::Setting.secret_key?(key)`, thecore_settings >= 3.1.0) keeps its key with `null`: secrets are write-only (host ADR 0046 point 10, private ticket 6084). Frontends read public values here (e.g. `vapid.public_key`), never a password. Covered by `test/requests/api/info_settings_test.rb`.
+Every `ThecoreSettings::Setting` as `{ ns => { key => raw } }`, authenticated. A Secret setting (`ThecoreSettings::Setting.secret_key?(key)`, thecore_settings >= 3.1.0) keeps its key with `null`: secrets are write-only (host ADR 0046 point 10, private ticket 6084). A namespace holding at least one Secret key is a connection's credentials (`smtp`, `sql`, `oracle`, `gaweb`, `smb`, `*_share`, `vapid`, ...): only an admin gets it; a non-admin gets every other namespace (3.26.0, MDA-140, #40). Frontends read public values here (`track`, `schedules`); the VAPID public key has its own public endpoint (`push_subscribers/vapid_public_key`). Covered by `test/requests/api/info_settings_test.rb`.
 
 ## OpenAPI / Swagger self-generation
 

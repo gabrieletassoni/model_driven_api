@@ -128,9 +128,16 @@ class Api::V2::InfoController < Api::V2::ApplicationController
   end
 
   # GET '/api/v2|v3/info/settings': every setting by namespace; a Secret setting keeps its key
-  # with a null value, since it is write-only (host ADR 0046 point 10, private ticket 6084).
+  # with a null value, since it is write-only (host ADR 0046 point 10, private ticket 6084). A namespace
+  # holding a Secret key is a connection's credentials (smtp, sql, SMB shares, vapid...): only an
+  # admin gets it (MDA-140, #40).
   def settings
-    pivot = ThecoreSettings::Setting.pluck(:ns, :key, :raw).each_with_object({}) do |(ns, key, raw), result|
+    rows = ThecoreSettings::Setting.pluck(:ns, :key, :raw)
+    unless current_user&.admin?
+      credentials = rows.filter_map { |ns, key, _| ns if ThecoreSettings::Setting.secret_key?(key) }
+      rows = rows.reject { |ns, _, _| credentials.include?(ns) }
+    end
+    pivot = rows.each_with_object({}) do |(ns, key, raw), result|
       (result[ns] ||= {})[key] = ThecoreSettings::Setting.secret_key?(key) ? nil : raw
     end
     render json: pivot.to_json, status: 200

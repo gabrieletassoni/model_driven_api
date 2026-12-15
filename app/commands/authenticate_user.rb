@@ -9,7 +9,8 @@ class AuthenticateUser
     def initialize(*args)
         first_arg = args.first
         if !first_arg[:email].blank? && !first_arg[:password].blank?
-            @email = first_arg[:email]
+            # Stripped and downcased, as Devise and the LDAP path do (MDA-139, #39).
+            @email = first_arg[:email].to_s.strip.downcase
             @password = first_arg[:password]
         end
     end
@@ -27,11 +28,7 @@ class AuthenticateUser
     attr_accessor :email, :password
     
     def api_user
-        if !email.blank? && !password.blank?
-            user = User.find_by(email: email)
-            # Verify the password.
-            user = nil if user.blank? || user.authenticate(password).blank?
-        end
+        user = local_user if !email.blank? && !password.blank?
 
         #Try to authenticate the user against LDAP if user is not present at this point
         user = Ldap::Authenticator.new(email: email, password: password).authenticate if user.blank?
@@ -41,6 +38,13 @@ class AuthenticateUser
         raise AccessDenied unless user.present? && user.active_for_authentication?
         
         return user
+    end
+
+    # The local user with that email and password, nil otherwise. Case-insensitive on the stored
+    # column too: a legacy row saved with capitals (MDA-139).
+    def local_user
+        user = User.find_by(email: email) || User.where('lower(email) = ?', email).first
+        user if user&.authenticate(password).present?
     end
     
 end
