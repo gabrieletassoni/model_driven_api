@@ -139,6 +139,18 @@ module Api
         assert_response :no_content
       end
 
+      test 'MDA-141 v3 update authorizes each changed attribute' do
+        with_ability(proc { |user| can :update, User, [:last_sign_in_ip], id: user.id }) do
+          own = "/api/v3/users/#{@user.id}"
+          patch own, params: { data: { attributes: { last_sign_in_ip: '10.0.0.7' } } }.to_json, headers: @headers
+          assert_response :ok
+          patch own, params: { data: { attributes: { email: 'v3@example.com' } } }.to_json, headers: @headers
+          assert_response :forbidden
+        end
+        assert_equal '10.0.0.7', @user.reload.last_sign_in_ip
+        assert_not_equal 'v3@example.com', @user.email
+      end
+
       test 'MDA-056 idempotent create in v3 answers the existing record' do
         Role.define_singleton_method(:creation_key) { %i[name] }
         existing = create_role(name: 'same')

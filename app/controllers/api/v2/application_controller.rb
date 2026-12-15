@@ -93,8 +93,7 @@ class Api::V2::ApplicationController < ActionController::API
 
     # Normal Update Action: authorized as loaded (above) and again as changed (MDA-040), then saved
     # with save! so that validations and callbacks run.
-    @record.assign_attributes(writable_attributes(@body) || {})
-    authorize! :update, @record
+    assign_authorized!(@record, writable_attributes(@body))
     @record.save!
 
     render json: @record.to_json(json_attrs), status: 200
@@ -107,7 +106,14 @@ class Api::V2::ApplicationController < ActionController::API
     authorize! :update, @model
     ids = multi_ids or return
     authorize_each!(:update, ids)
-    @model.where(id: ids).update!(writable_attributes(@body))
+    attributes = writable_attributes(@body)
+    # One transaction: a record refused or invalid after others were assigned rolls them all back.
+    @model.transaction do
+      @model.where(id: ids).find_each do |record|
+        assign_authorized!(record, attributes)
+        record.save!
+      end
+    end
     render json: ids.to_json, status: 200
   end
 
@@ -185,6 +191,20 @@ class Api::V2::ApplicationController < ActionController::API
   # Checks every record before touching any, so a refused one leaves all of them unchanged.
   def authorize_each!(action, ids)
     @model.where(id: ids).find_each { |record| authorize! action, record }
+  end
+
+  # Assigns the body to the record, authorizing it as changed and each attribute it changes (MDA-040,
+  # MDA-141): an attribute-level rule (`can :update, User, [:plant_id], id: user.id`) allows those
+  # attributes only, while a rule without attributes allows them all, as CanCanCan reads it. An
+  # attribute sent with its current value is no change. A key that is no column (association ids,
+  # nested attributes, a virtual writer) is authorized before it is assigned, since an association
+  # writer saves at once.
+  def assign_authorized!(record, attributes)
+    attributes = {} unless attributes.is_a?(Hash)
+    (attributes.keys.map(&:to_s) - record.attribute_names).each { |key| authorize! :update, record, key.to_sym }
+    record.assign_attributes(attributes)
+    authorize! :update, record
+    record.changed.each { |attribute| authorize! :update, record, attribute.to_sym }
   end
 
   # Returns true for any custom action request (public or authenticated).

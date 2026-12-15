@@ -82,6 +82,7 @@ and its window come from thecore_devcontainer's `installation-secrets.sh`.
 | MDA-021 | security | confirmed | `test/requests/api/authentication_jwt_test.rb` |
 | MDA-022 | other | confirmed | `test/requests/api/authentication_jwt_test.rb` |
 | MDA-023 | security | confirmed | `test/requests/api/oauth_routes_test.rb` |
+| MDA-139 | host contract | confirmed | `test/requests/api/authentication_jwt_test.rb` |
 
 **MDA-001 Login.** Given a user `user1@example.com` with password `password123`, when
 `POST /api/v2/authenticate` with `auth[email]` and `auth[password]`, then 200, a `Token` header with
@@ -105,6 +106,13 @@ authenticated by LDAP), when `POST /api/v2/authenticate`, then the same answer a
 **MDA-005 LDAP fallback.** Given no local user with that email, or a wrong local password, when
 logging in, then `Ldap::Authenticator.new(email:, password:).authenticate` (thecore_auth_commons) is
 asked, also with a blank email or password; the user it returns gets a token if active.
+
+**MDA-139 The login email is normalized.** Given a user `user1@example.com`, when `POST
+/api/v2|v3/authenticate` with `auth[email]` `USER1@EXAMPLE.COM` or `"  user1@example.com  "` and the
+right password, then 200 as MDA-001; a stored email with capitals is found by its lower-case form (the
+same stripped, downcased email goes to LDAP). A wrong password is still 401, so only real failures
+count for thecore_auth_commons' per-IP limit. Fixed in 3.26.0 ([#39](https://github.com/gabrieletassoni/model_driven_api/issues/39)): before it, the email was
+looked up as sent, so capitals or spaces answered 401.
 
 **MDA-006 A body without `auth`.** Given `POST /api/v2|v3/authenticate` whose body has no `auth` hash
 (`email` at the top level, `auth=x`, or the Vue autologin's `{"atoken": ...}`), then 400
@@ -268,6 +276,7 @@ conditions the per-record checks serve: myiot (`can :manage, Thing, user_id:`), 
 | MDA-038 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
 | MDA-039 | data integrity | confirmed | `test/requests/api/v2/crud_test.rb` |
 | MDA-040 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
+| MDA-141 | security | confirmed | `test/requests/api/v2/crud_test.rb`, `test/requests/api/v3/jsonapi_test.rb` |
 | MDA-041 | data integrity | confirmed | `test/requests/api/v2/crud_test.rb` |
 | MDA-042 | data integrity | confirmed | `test/requests/api/v2/crud_test.rb` |
 | MDA-043 | security | confirmed | `test/requests/api/v2/crud_test.rb` |
@@ -353,6 +362,16 @@ with the record; a body without the model key changes nothing. A stale `lock_ver
 `can :manage, PushSubscriber, user_id: user.id` and the user's own subscriber, when `PUT` sets
 `push_subscriber[user_id]` to another user, then 403 and nothing is saved. Fixed in 3.25.0
 ([#18](https://github.com/gabrieletassoni/model_driven_api/issues/18)): before it, the record was checked only as loaded, so it moved to the other user (200).
+
+**MDA-141 Update authorizes each changed attribute.** Given only
+`can :update, User, [:last_sign_in_ip], id: user.id`, when the user `PUT`s (v2) or `PATCH`es (v3) their
+own record with `last_sign_in_ip`, then 200 and saved; with `email` too, 403 and nothing saved; an
+attribute sent with its current value is no change and passes; another user's record 403. A key that is no
+column (`role_ids`, nested attributes, a virtual writer) is authorized before it is assigned, since an
+association writer saves at once: given only that rule on another user, `role_ids` is 403 and no role is
+linked. `update_multi` applies the same rule to each record in one transaction. A rule without
+attributes allows them all (CanCanCan), so other abilities are unchanged. This is what makes thecore_auth_commons' self-editable User attributes safe.
+Added in 3.26.0 ([#41](https://github.com/gabrieletassoni/model_driven_api/issues/41)): before it, update authorized only the record, so an attribute rule opened every column.
 
 **MDA-041 Update many.** Given `PUT|PATCH /api/v2/push_subscribers/<any>/multi?ids=1,2` (or `ids[]=`)
 with a `push_subscriber` body, then the `:id` segment is ignored, the class and then every record are
@@ -838,6 +857,7 @@ it (UIC-005); `info/version` is read by support and the Labs version checks (`GE
 | MDA-102 | security | confirmed | `test/initializers/default_json_attrs_test.rb` |
 | MDA-103 | security | confirmed | `test/initializers/default_json_attrs_test.rb` |
 | MDA-104 | security | confirmed | `test/requests/api/info_settings_test.rb` |
+| MDA-140 | security | confirmed | `test/requests/api/info_settings_test.rb` |
 
 **MDA-096 Version.** Given a `version` file in `Rails.root` containing `"3.23.95\n"`, when `GET
 /api/v2|v3/info/version` without a token, then 200 `{"version":"3.23.95"}`; without the file,
@@ -878,8 +898,13 @@ values. With only `can :read, PushSubscriber, user_id:`, only `push_subscribers`
 **MDA-103 DSL.** Given an authenticated user, then each readable model's resolved `json_attrs`
 (`{"except":[],"methods":["assets_paths","rich_content_html"]}` for a default-only model).
 
-**MDA-104 Settings.** Given an authenticated user, then 200 `{ns => {key => raw}}` for every
+**MDA-104 Settings.** Given an authenticated admin, then 200 `{ns => {key => raw}}` for every
 `ThecoreSettings::Setting`, a Secret setting's value `null`.
+
+**MDA-140 Settings for a non-admin.** Given an authenticated non-admin, then 200 with every namespace
+except those holding at least one Secret key (`smtp`, `sql`, `vapid`, the SMB shares...): those are a
+connection's credentials. Fixed in 3.26.0 ([#40](https://github.com/gabrieletassoni/model_driven_api/issues/40)): before it, every user got
+`smtp.user_name`, `address`, `port` and the other connection values.
 
 
 ## Serialization options and hidden secrets

@@ -305,6 +305,46 @@ module Api
         assert @user.reload.authenticate('N3w-pass!')
       end
 
+      test 'MDA-141 update authorizes each changed attribute: attribute rules are enforced' do
+        other = create_user
+        with_ability(->(user) { can :update, User, [:last_sign_in_ip], id: user.id }) do
+          put "/api/v2/users/#{@user.id}", params: json(user: { last_sign_in_ip: '10.0.0.9' }), headers: @headers
+          assert_response :ok
+          assert_equal '10.0.0.9', @user.reload.last_sign_in_ip
+
+          body = json(user: { last_sign_in_ip: '10.0.0.9', email: 'new@example.com' })
+          put "/api/v2/users/#{@user.id}", params: body, headers: @headers
+          assert_response :forbidden
+          assert_not_equal 'new@example.com', @user.reload.email
+
+          put "/api/v2/users/#{@user.id}", params: json(user: { email: @user.email }), headers: @headers
+          assert_response :ok, 'an attribute sent with its current value is no change'
+
+          put "/api/v2/users/#{other.id}", params: json(user: { last_sign_in_ip: '10.0.0.9' }), headers: @headers
+          assert_response :forbidden
+          assert_nil other.reload.last_sign_in_ip
+
+          multi = "/api/v2/users/0/multi?ids=#{@user.id}"
+          put multi, params: json(user: { email: 'multi@example.com' }), headers: @headers
+          assert_response :forbidden
+          put multi, params: json(user: { last_sign_in_ip: '10.0.0.8', email: @user.email }), headers: @headers
+          assert_response :ok, 'update_multi too: an attribute sent with its current value is no change'
+          assert_equal '10.0.0.8', @user.reload.last_sign_in_ip
+        end
+      end
+
+      test 'MDA-141 association ids and other non-column keys are authorized before they are assigned' do
+        other = create_user
+        role = create_role
+        with_ability(->(_user) { can :update, User, [:last_sign_in_ip] }) do
+          put "/api/v2/users/#{other.id}", params: json(user: { role_ids: [role.id] }), headers: @headers
+          assert_response :forbidden
+          put "/api/v2/users/0/multi?ids=#{other.id}", params: json(user: { role_ids: [role.id] }), headers: @headers
+          assert_response :forbidden
+        end
+        assert_empty other.reload.roles
+      end
+
       test "MDA-046 answers in the client's language" do
         I18n.with_locale(I18n.default_locale) do
           get '/api/v2/info/heartbeat', headers: @headers.merge('Accept-Language' => 'en')
