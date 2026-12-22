@@ -105,25 +105,31 @@ Accept: application/vnd.api+json
 
 OAuth2 is enabled when the relevant environment variables are set (see below). The only flow is the server-side OmniAuth callback (the frontend token exchange `POST /api/v2|v3/auth/jwt` was removed in 3.15.0).
 
-### Server-side OmniAuth callback (traditional)
+### Server-side OmniAuth callback
 
-Set redirect URI to `http://yourdomain/auth/:provider/callback`. The OmniAuth middleware redirects to `/api/v2/auth/:provider/callback`, which returns the user JSON and a `Token` header.
+Register `https://yourdomain/auth/:provider/callback` as the redirect URI (`:provider` is `microsoft` or `google`). That path goes straight to `Api::V2::Auth::OauthController#callback`, not through a redirect, which would drop the verified `request.env['omniauth.auth']`; it returns the user JSON and a `Token` header. The identity comes only from OmniAuth, never from request parameters.
+
+The browser ends on the backend's page: a frontend on another origin does not see the token.
 
 ### Register OAuth apps
+
+Both are **web application** registrations: the flow runs on the server with a client secret, so no SPA platform and no JavaScript origins are needed. Full steps, the sign-in rules and every variable: [thecore AUTHENTICATION.md](https://github.com/gabrieletassoni/thecore/blob/master/docs/AUTHENTICATION.md).
 
 #### Google
 
 1. Go to [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials)
-2. Create → OAuth 2.0 Client ID → Web Application
-3. Add Authorized JavaScript Origins: your frontend URL
-4. Note the Client ID
+2. Create → OAuth 2.0 Client ID → Web application
+3. Authorized redirect URIs: `https://yourdomain/auth/google/callback`
+4. Note the Client ID and the Client secret
 
 #### Microsoft Entra ID
 
 1. Go to [portal.azure.com](https://portal.azure.com) → Microsoft Entra ID → App registrations → New registration
-2. Set redirect URI type: SPA, value: your frontend URL
-3. Note: Application (client) ID, Directory (tenant) ID
-4. Under Authentication → Add platform: Single-page application
+2. Supported account types: this organizational directory only (single tenant)
+3. Redirect URI, platform **Web**: `https://yourdomain/auth/microsoft/callback`
+4. Certificates & secrets → new client secret (copy the value at once)
+5. API permissions: Microsoft Graph, delegated `openid`, `profile`, `email`, `User.Read`
+6. Note: Application (client) ID, Directory (tenant) ID
 
 ### Environment variables
 

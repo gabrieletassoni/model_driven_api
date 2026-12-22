@@ -1,3 +1,11 @@
+## [Unreleased]
+
+### Documentation
+- README, OAuth: Entra ID and Google are registered as web applications with the backend's
+  `/auth/:provider/callback` as redirect URI (the README said SPA and frontend JavaScript origins,
+  left from the token exchange removed in 3.15.0); the callback is routed straight to the
+  controller, not redirected; full steps in thecore's AUTHENTICATION.md (Odoo #7688).
+
 ## [3.26.1] - 2026-12-22
 
 ### Fixed
