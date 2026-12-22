@@ -109,8 +109,8 @@ module RawSqlGrants
       EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
       END $$
     SQL
-    wrong = "SELECT rolcanlogin OR rolinherit OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls"
-    return unless conn.select_value("#{wrong} FROM pg_roles WHERE rolname = #{conn.quote(ROLE)}")
+    wrong_attributes_sql = "SELECT rolcanlogin OR rolinherit OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls"
+    return unless conn.select_value("#{wrong_attributes_sql} FROM pg_roles WHERE rolname = #{conn.quote(ROLE)}")
 
     conn.execute("ALTER ROLE #{ROLE} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
   end

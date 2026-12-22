@@ -29,12 +29,15 @@ class RawSqlGrantsConcurrencyTest < ActiveSupport::TestCase
   end
 
   teardown do
-    OtherDatabase.connection_pool.with_connection { |conn| drop_owned(conn) }
-    OtherDatabase.remove_connection
+    if OtherDatabase.connected?
+      OtherDatabase.connection_pool.with_connection { |conn| drop_owned(conn) }
+      OtherDatabase.remove_connection
+    end
     conn = ActiveRecord::Base.connection
     conn.execute("DROP DATABASE IF EXISTS #{OTHER_DB}")
     drop_owned(conn)
     conn.execute("DROP ROLE IF EXISTS #{ROLE}")
+  ensure
     swap_role(@original_role)
   end
 
