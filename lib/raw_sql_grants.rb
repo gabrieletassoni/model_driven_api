@@ -48,6 +48,10 @@ module RawSqlGrants
     end
 
     conn.transaction do
+      # Sessions of the same database (deploys, test threads) take turns: concurrent GRANT/REVOKE on
+      # the same catalog rows fail with "tuple concurrently updated". The lock is per database; the
+      # role is cluster-wide, which ensure_role handles on its own (#37).
+      conn.execute("SELECT pg_advisory_xact_lock(hashtext(#{conn.quote("thecore:raw_grants")}))")
       ensure_role(conn)
       grant_tables(conn)
       revoke_functions(conn)
@@ -94,13 +98,20 @@ module RawSqlGrants
     conn.select_value("SELECT current_setting('is_superuser')") == "on"
   end
 
+  # Several databases of the cluster (parallel test workers) may create the role at once: the loser
+  # of CREATE ROLE gets duplicate_object or, in the same instant, unique_violation on pg_authid. The
+  # ALTER runs only when an attribute is wrong, since two concurrent ALTERs of the same role fail with
+  # "tuple concurrently updated" (#37).
   def ensure_role(conn)
     conn.execute(<<~SQL)
       DO $$ BEGIN
         CREATE ROLE #{ROLE} NOLOGIN NOINHERIT;
-      EXCEPTION WHEN duplicate_object THEN NULL;
+      EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
       END $$
     SQL
+    wrong = "SELECT rolcanlogin OR rolinherit OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls"
+    return unless conn.select_value("#{wrong} FROM pg_roles WHERE rolname = #{conn.quote(ROLE)}")
+
     conn.execute("ALTER ROLE #{ROLE} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
   end
 

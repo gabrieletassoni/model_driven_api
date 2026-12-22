@@ -29,7 +29,7 @@ Covered by `test/requests/api/raw_sql_test.rb` and `test/requests/api/raw_sql_gr
 
 ## `thecore_raw` role and `rails thecore:db:raw_grants` (`lib/raw_sql_grants.rb`)
 
-`RawSqlGrants.apply!` rebuilds from scratch, in one transaction, everything the role may do (host ADR 0048 §2-3):
+`RawSqlGrants.apply!` rebuilds from scratch, in one transaction, everything the role may do (host ADR 0048 §2-3). It is safe to run at once from several sessions (MDA-142, #37): sessions of one database take turns on `pg_advisory_xact_lock(hashtext('thecore:raw_grants'))`, and since the lock is per database while the role is cluster-wide, `CREATE ROLE` also tolerates `unique_violation` and `ALTER ROLE` runs only when an attribute is wrong (two concurrent ALTERs fail with "tuple concurrently updated").
 
 - `thecore_raw` `NOLOGIN NOINHERIT` (and no superuser/createrole/bypassrls), created if missing;
 - `USAGE` on the current schema; `REVOKE ALL` on every table and sequence (which also drops stale column grants), then `SELECT` on every table, partitioned and foreign table, except `EXCLUDED_TABLES` (`ldap_servers`, `thecore_settings`, `used_tokens`, `push_subscribers`, `action_mailbox_inbound_emails`, `integration_logs`): no privilege at all;

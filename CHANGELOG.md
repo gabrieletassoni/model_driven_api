@@ -1,3 +1,13 @@
+## [3.26.1] - 2026-12-22
+
+### Fixed
+- `RawSqlGrants.apply!` (and `rails thecore:db:raw_grants`) no longer fails when several sessions run it
+  at once on a cluster without the `thecore_raw` role, as Rails' parallel test workers do on a fresh CI
+  database (MDA-142, [#37](https://github.com/gabrieletassoni/model_driven_api/issues/37)): sessions of
+  one database take turns on an advisory lock, `CREATE ROLE` tolerates the unique violation of a
+  concurrent create in another database, and `ALTER ROLE` runs only when an attribute is wrong. Hosts
+  can drop their retry around it.
+
 ## [3.26.0] - 2026-12-15
 
 ### Fixed
