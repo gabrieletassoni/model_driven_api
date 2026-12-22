@@ -47,6 +47,19 @@ class RawSqlGrantsTest < ActiveSupport::TestCase
     end
   end
 
+  test "MDA-093 puts back the role's attributes when someone changed them" do
+    raw_grants
+    conn.execute("ALTER ROLE thecore_raw LOGIN INHERIT CREATEDB")
+
+    raw_grants
+
+    attributes = conn.select_rows(<<~SQL).first
+      SELECT rolcanlogin, rolinherit, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+      FROM pg_roles WHERE rolname = 'thecore_raw'
+    SQL
+    assert_equal [false] * 7, attributes
+  end
+
   test "MDA-093 makes a new non-secret column on users readable, and a new secret one not, at the next run" do
     raw_grants
     conn.execute("ALTER TABLE users ADD COLUMN nickname varchar, ADD COLUMN api_key varchar")

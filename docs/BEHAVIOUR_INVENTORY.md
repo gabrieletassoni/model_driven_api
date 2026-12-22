@@ -744,6 +744,7 @@ IMAS host (`app/models/integration_log.rb`: `severity`, `description`, `data` js
 | MDA-093 | security | confirmed | `test/lib/raw_sql_grants_test.rb` |
 | MDA-094 | host contract | confirmed | `test/lib/raw_sql_grants_test.rb` |
 | MDA-095 | security | confirmed | `test/requests/api/raw_sql_grants_test.rb` |
+| MDA-142 | other | confirmed | `test/lib/raw_sql_grants_concurrency_test.rb` |
 
 **MDA-082 Who may call it.** Any authenticated User (no CanCan rule); no token → 401 (MDA-009).
 `GET` with `?query=` and `POST` with `query` in the body are the same.
@@ -822,6 +823,16 @@ on every table, partitioned and foreign table in the current schema except `ldap
 `passw|secret|token|_key|crypt|salt|certificate|otp|ssn|cvv|cvc`; only `security_invoker` views;
 default privileges for new tables; `EXECUTE` on every `pg_catalog` overload of `DENIED_FUNCTIONS`
 revoked from `PUBLIC` and the role. Not superuser → nothing changed, a warning, `:skipped`.
+A role whose attributes someone changed (`LOGIN`, `INHERIT`, `CREATEDB`...) gets them back at the next run.
+
+**MDA-142 Concurrent runs.** Given a cluster without the role, when several sessions run `apply!` at
+once, in the same database and in two databases of the cluster (Rails' parallel test workers, deploys),
+then every one returns `:applied` and both databases end up protected. Fixed in 3.26.1
+([#37](https://github.com/gabrieletassoni/model_driven_api/issues/37)): before it, the losers failed with
+a unique violation on `pg_authid_rolname_index` or "tuple concurrently updated", and the MyDeli hosts
+carried a retry in their tests. Sessions of one database take turns on a transaction-level advisory lock;
+across databases `CREATE ROLE` also tolerates `unique_violation` and `ALTER ROLE` runs only when an
+attribute is wrong.
 
 **MDA-094 When the grants run.** The migration `ApplyThecoreRawGrants` the first time; then
 `rails thecore:db:raw_grants` at the end of every `thecore:db:seed` (prints `thecore_raw grants
