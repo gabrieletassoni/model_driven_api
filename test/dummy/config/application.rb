@@ -43,6 +43,9 @@ module Dummy
     config.eager_load_paths += Dir["#{dummy_root}/app/*/"]
 
     initializer "dummy.preload_stubs", before: :run_load_hooks do
+      # In development they are autoloaded, as in a host: what is required here never reloads (MDA-143).
+      next if Rails.env.development?
+
       require File.expand_path("../app/models/application_record", __dir__)
       require File.expand_path("../app/models/user", __dir__)
       require File.expand_path("../app/models/role", __dir__)

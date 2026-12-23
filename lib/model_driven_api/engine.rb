@@ -42,5 +42,27 @@ module ModelDrivenApi
         end
       end
     end
+
+    # This gem's own concerns on the classes it extends (MDA-133, MDA-143).
+    # From to_prepare, at boot and after every development code reload, which rebuilds these classes
+    # without what is included into them (#42). Registered after thecore_backend_commons'
+    # default modules: loading a model before every gem's defaults are registered would change its
+    # json_attrs. Keep it the last initializer: the ones declared after it would wait for it too.
+    initializer "model_driven_api.model_concerns", after: "thecore_backend_commons.default_modules" do |app|
+      require "concerns/model_driven_api_application_record"
+      require "concerns/model_driven_api_user"
+      require "concerns/model_driven_api_role"
+      require "concerns/model_driven_api_push_subscriber"
+      require "concerns/model_driven_api_push_message"
+
+      app.config.to_prepare do
+        # Fixes: https://stackoverflow.com/a/76781489
+        ApplicationRecord.include ModelDrivenApiApplicationRecord
+        User.include ModelDrivenApiUser
+        Role.include ModelDrivenApiRole
+        PushSubscriber.include ModelDrivenApiPushSubscriber
+        PushMessage.include ModelDrivenApiPushMessage
+      end
+    end
   end
 end

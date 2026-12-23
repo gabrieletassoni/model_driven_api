@@ -1,4 +1,12 @@
-## [Unreleased]
+## [3.26.2] - 2026-12-23
+
+### Fixed
+- After a development code reload `ApplicationRecord`, `User`, `Role`, `PushSubscriber` and `PushMessage`
+  keep this gem's concerns (MDA-143, [#42](https://github.com/gabrieletassoni/model_driven_api/issues/42)):
+  before, they lost them until the server restarted (default `json_attrs`, no Ransack lists, and
+  `PushSubscriber` answered `p256dh` and `auth`). They are included from `to_prepare`, by the engine
+  initializer `model_driven_api.model_concerns`; the result at boot is the same as before. Test and
+  production never reload.
 
 ### Documentation
 - README, OAuth: Entra ID and Google are registered as web applications with the backend's

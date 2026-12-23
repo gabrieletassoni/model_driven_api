@@ -34,7 +34,7 @@ The `:id` field is excluded from `attributes` (the serializer handles it as the 
 | `ModelDrivenApiPushSubscriber` | `PushSubscriber` | `json_attrs` includes `user: { only: [:id, :email, :name, :surname] }` |
 | `ModelDrivenApiPushMessage` | `PushMessage` | `json_attrs` includes `sender: { only: [:id, :email, :name, :surname] }` |
 
-All concerns are registered in `config/initializers/after_initialize_for_model_driven_api.rb` via `send(:include, ...)` inside `after_initialize`. New model concerns go in `lib/concerns/` following the `ModelDrivenApi<ModelName>` naming convention.
+All concerns are included by the engine initializer `model_driven_api.model_concerns` (`lib/model_driven_api/engine.rb`) from `to_prepare`, at boot and after every development code reload, after every gem's default modules (MDA-143). New model concerns go in `lib/concerns/` following the `ModelDrivenApi<ModelName>` naming convention.
 
 ## Default `json_attrs` for every model (`ModelDrivenApiDefaultJsonAttrs`, ADR 0001)
 

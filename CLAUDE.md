@@ -15,7 +15,7 @@ lib/model_driven_api/    engine.rb, version.rb, current.rb (per-request state)
 lib/api/                 model_resolver, custom_action_dispatcher, subject_session, resource_attribute_set, hidden_secrets, v2/request_json_attrs,
                          open_api/{base,v2,v3}, v3/serializer_factory
 lib/                     json_web_token.rb, safe_sql_executor.rb, non_crud_endpoints.rb, concerns/
-config/initializers/     after_initialize_for_model_driven_api.rb, default_json_attrs_registration.rb, request_json_attrs.rb
+config/initializers/     default_json_attrs_registration.rb, request_json_attrs.rb
 test/  test/dummy/       minitest + PostgreSQL Dummy app (test/support: records, env, auth helpers)
 docs/adr/  docs/agents/  GLOSSARY.md  AGENTS.md (orientation map)
 ```

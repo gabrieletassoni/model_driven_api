@@ -27,7 +27,6 @@ app/
 config/
   routes.rb                       # /api/v2/* and /api/v3/* routes
   initializers/
-    after_initialize_for_model_driven_api.rb
     cors_api_thecore.rb           # rack-cors: /api/*, /cable, /rails/active_storage/* + Active Storage under routes_prefix, origins from CORS_ORIGINS
     auto_include_json.rb
     wrap_parameters.rb

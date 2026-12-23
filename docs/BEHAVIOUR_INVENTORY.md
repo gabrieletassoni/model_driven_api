@@ -1132,9 +1132,9 @@ catch-all answered 500 (before 3.25.0 Rails' own handling answered 400 outside p
 What the engine imposes on every host at boot: `lib/model_driven_api.rb` (explicit requires,
 `ModelDrivenApi.enforce_utc!`, `app_version`, `smart_merge`), `lib/model_driven_api/engine.rb`
 (`register_json_api_mime_type`, `enforce_utc_time_zone`, `register_jwt_decoder` (its own seam),
-`append_migrations`, the raw/sql boot report), `lib/model_driven_api/current.rb`, and the initializers
-`after_initialize_for_model_driven_api.rb` (includes the concerns into `ApplicationRecord`, `User`,
-`Role`, `PushSubscriber`, `PushMessage`), `default_json_attrs_registration.rb`, `request_json_attrs.rb`,
+`append_migrations`, `model_driven_api.model_concerns` (includes the concerns into `ApplicationRecord`,
+`User`, `Role`, `PushSubscriber`, `PushMessage`), the raw/sql boot report), `lib/model_driven_api/current.rb`,
+and the initializers `default_json_attrs_registration.rb`, `request_json_attrs.rb`,
 `auto_include_json.rb`, `cors_api_thecore.rb`, `wrap_parameters.rb`, `time_with_zone.rb` (comment
 only). Callers: every host boots it; no host calls `enforce_utc!` or sets a non-UTC
 `config.time_zone` (commented out everywhere; the deploy zone is the `main.time_zone` setting).
@@ -1149,6 +1149,7 @@ only). Callers: every host boots it; no host calls `enforce_utc!` or sets a non-
 | MDA-135 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
 | MDA-136 | host contract | confirmed | `test/lib/self_contained_require_test.rb` |
 | MDA-137 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
+| MDA-143 | security | confirmed | `test/initializers/concerns_reload_test.rb` |
 
 **MDA-130 UTC only.** Given `config.time_zone` other than `UTC`/`Etc/UTC`, or
 `config.active_record.default_timezone` other than unset/`:utc`, then boot fails with `ArgumentError`
@@ -1196,6 +1197,13 @@ prepended to every `ActiveRecord::Base` and `Relation` (MDA-124), RailsAdmin and
 
 **MDA-137 Per-request state.** `ModelDrivenApi::Current.dropped_json_attrs` is reset after every
 request (Active Support CurrentAttributes).
+
+**MDA-143 The concerns survive a code reload.** Given development with reloading, when
+`Rails.application.reloader.reload!` rebuilds `ApplicationRecord`, `User`, `Role`, `PushSubscriber` and
+`PushMessage`, then each includes its concern again and the four models' `json_attrs` are the same as at
+boot (`to_prepare`, after every gem's default modules). Fixed in 3.26.2
+([#42](https://github.com/gabrieletassoni/model_driven_api/issues/42)): before it, until the server
+restarted, they had only the default `json_attrs`, so `PushSubscriber` answered `p256dh` and `auth`.
 
 
 ## Optional integrations
