@@ -21,7 +21,7 @@ class ConcernsReloadTest < ActiveSupport::TestCase
     concerns = #{CONCERNS.inspect}
     snapshot = lambda do
       concerns.to_h { |klass, concern| [klass, klass.constantize.include?(concern.constantize)] }.merge(
-        'json_attrs' => %w[User Role PushSubscriber PushMessage].to_h { |name| [name, name.constantize.json_attrs.inspect] }
+        'json_attrs' => %w[User Role PushSubscriber PushMessage].to_h { |name| [name, name.constantize.json_attrs] }
       )
     end
     classes = concerns.keys.to_h { |name| [name, name.constantize] }
@@ -40,5 +40,6 @@ class ConcernsReloadTest < ActiveSupport::TestCase
     assert_equal CONCERNS.keys, result['reloaded'], 'the reload must rebuild every class'
     CONCERNS.each_key { |klass| assert result['before'][klass], "#{klass} has its concern at boot" }
     assert_equal result['before'], result['after']
+    assert_equal %w[p256dh auth], result['after']['json_attrs']['PushSubscriber']['except']
   end
 end

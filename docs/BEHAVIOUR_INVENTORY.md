@@ -1,6 +1,6 @@
 # Behaviour inventory: model_driven_api
 
-- **ATOM**: model_driven_api, release line 3 (3.25.0)
+- **ATOM**: model_driven_api, release line 3 (3.26.2)
 - **Last full audit**: 2026-12-13 (confirmed by the maintainer, Phase B of gabrieletassoni/thecore#43)
 - **Seams**: [Authentication and JWT](#authentication-and-jwt) · [WebSocket JWT decoder registration](#websocket-jwt-decoder-registration) · [API v2 CRUD and search](#api-v2-crud-and-search) · [API v3 JSON:API](#api-v3-jsonapi) · [Custom actions and subject sessions](#custom-actions-and-subject-sessions) · [PushSubscriber endpoints](#pushsubscriber-endpoints) · [raw/sql](#rawsql) · [info and OpenAPI](#info-and-openapi) · [Serialization options and hidden secrets](#serialization-options-and-hidden-secrets) · [Error answers](#error-answers) · [Boot-time invariants and host-wide configuration](#boot-time-invariants-and-host-wide-configuration)
 
@@ -1162,7 +1162,7 @@ only). Callers: every host boots it; no host calls `enforce_utc!` or sets a non-
 the host's (`used_tokens`, the raw grants); `application/vnd.api+json` is registered as `:json_api`
 and parsed as JSON.
 
-**MDA-133 Concerns at boot.** After initialization, `ApplicationRecord` gets the Ransack lists,
+**MDA-133 Concerns at boot.** From `to_prepare` (before eager load), `ApplicationRecord` gets the Ransack lists,
 `User`/`Role`/`PushSubscriber`/`PushMessage` their concerns (MDA-106); every `ApplicationRecord`
 subclass gets the default `json_attrs` as it is defined (`to_prepare`, before eager load).
 
