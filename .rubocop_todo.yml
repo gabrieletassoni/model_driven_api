@@ -164,7 +164,6 @@ Layout/IndentationWidth:
     - 'app/commands/authenticate_user.rb'
     - 'app/commands/authorize_api_request.rb'
     - 'app/controllers/api/v2/authentication_controller.rb'
-    - 'config/initializers/after_initialize_for_model_driven_api.rb'
     - 'lib/api/custom_action_dispatcher.rb'
     - 'lib/concerns/api_exception_management.rb'
     - 'lib/concerns/model_driven_api_application_record.rb'
@@ -282,7 +281,6 @@ Layout/TrailingEmptyLines:
     - 'app/controllers/api/v2/auth/oauth_controller.rb'
     - 'app/controllers/api/v2/authentication_controller.rb'
     - 'app/models/test_api.rb'
-    - 'config/initializers/after_initialize_for_model_driven_api.rb'
     - 'lib/concerns/api_exception_management.rb'
     - 'lib/concerns/model_driven_api_application_record.rb'
     - 'lib/concerns/model_driven_api_role.rb'
@@ -357,11 +355,6 @@ Lint/NoReturnInBeginEndBlocks:
 Lint/RedundantDirGlobSort:
   Exclude:
     - 'test/test_helper.rb'
-
-# This cop supports safe autocorrection (--autocorrect).
-Lint/SendWithMixinArgument:
-  Exclude:
-    - 'config/initializers/after_initialize_for_model_driven_api.rb'
 
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: EnforcedStyle.
@@ -817,7 +810,6 @@ Style/FrozenStringLiteralComment:
     - 'app/models/endpoints/test_api.rb'
     - 'app/models/test_api.rb'
     - 'app/models/used_token.rb'
-    - 'config/initializers/after_initialize_for_model_driven_api.rb'
     - 'config/initializers/auto_include_json.rb'
     - 'config/initializers/cors_api_thecore.rb'
     - 'config/initializers/default_json_attrs_registration.rb'
