@@ -21,5 +21,6 @@ jobs:
     with:
       publish-target: rubygems
       licence-gate: blocking
-    secrets:
-      RUBYGEMS_AUTH_TOKEN: ${{ secrets.RUBYGEMS_AUTH_TOKEN }}
+    # No secrets: the line publishes through RubyGems trusted publishing (thecore_devcontainer#101).
+    # The gem's trusted publisher: repository gabrieletassoni/model_driven_api, workflow repository
+    # gabrieletassoni/thecore, workflow file atom-ci.yml, no environment.
