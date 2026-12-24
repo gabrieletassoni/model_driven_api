@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Changed
+- The gemspec pins the Thecore ATOMs only as `~> MAJOR.MINOR`, the one form the ATOM CI line's pin check accepts (thecore#54).
+
 ## [3.26.2] - 2026-12-23
 
 ### Fixed
