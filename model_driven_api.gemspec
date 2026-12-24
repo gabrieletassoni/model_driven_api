@@ -29,10 +29,10 @@ Gem::Specification.new do |spec|
   spec.add_dependency "rails", ">= 8.1", "< 8.2"
 
   # 3.17: ThecoreBackendCommons.jwt_decoder, the WebSocket JWT extension point we register (thecore_backend_commons#12)
-  spec.add_dependency "thecore_backend_commons", ">= 3.17", "< 4" # also ThecoreBackendCommons.smart_merge
+  spec.add_dependency "thecore_backend_commons", "~> 3.17" # also ThecoreBackendCommons.smart_merge
   # User#active_for_authentication? refuses locked users (3.7.0): the API login, every JWT request
   # and the OAuth callback rely on it (Odoo #6051). Before it, Devise's default lets everyone in.
-  spec.add_dependency "thecore_auth_commons", ">= 3.16.0", "< 4" # 3.16.0: check_user(uid:), the API OAuth callback (#13)
+  spec.add_dependency "thecore_auth_commons", "~> 3.16" # 3.16.0: check_user(uid:), the API OAuth callback (#13)
   # ThecoreSettings::Setting (info/settings, the VAPID key) and Settings (security headers).
   spec.add_dependency "thecore_settings", "~> 3.1"
   # Required in lib/model_driven_api.rb (host models paginate with it, v2 docs name it).
