@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## [3.26.3] - 2026-12-30
+
+### Security
+- `raw/sql` with the opt-in `RAW_SQL_ENFORCE=false`: the rerun of a rejected query takes only `SELECT`
+  statements (MDA-090). Installations with the default (`true`) are not affected.
+
 ### Changed
 - The gemspec pins the Thecore ATOMs only as `~> MAJOR.MINOR`, the one form the ATOM CI line's pin check accepts (thecore#54).
 

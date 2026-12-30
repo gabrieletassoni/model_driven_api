@@ -803,6 +803,8 @@ never rerun. The rerun's errors answer the enforced body (`{"error":"raw_sql_fai
 "query_error","sqlstate":"22012"}`, v3 422, v2 400). Fixed in 3.25.0 ([#22](https://github.com/gabrieletassoni/model_driven_api/issues/22)): before it,
 `not_permitted` queries were rerun as the app's role (`SELECT encrypted_password FROM users` served
 the hashes even under full protection) and the rerun answered v3 with PostgreSQL's message.
+Since 3.26.3 the rerun takes only `SELECT` statements: a query holding any other statement, or one the
+parser cannot read, answers `{"error":"raw_sql_rejected","reason":"only_single_select"}`.
 
 **MDA-091 The IntegrationLog host contract.** Given `RAW_SQL_ENFORCE=false` and a host defining
 `::IntegrationLog`, then a rerun writes `IntegrationLog.create!(severity: "warning", description:

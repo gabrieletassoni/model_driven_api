@@ -246,12 +246,21 @@ module SafeSqlExecutor
     Rails.logger.error("[raw_sql #{correlation_id}] IntegrationLog not written: #{e.class}")
   end
 
+  # A query the parser cannot read is refused too: what it holds is unknown.
+  def only_selects?(query)
+    PgQuery.parse(query).tree.stmts.all? { |statement| statement.stmt.select_stmt }
+  rescue PgQuery::ParseError
+    false
+  end
+
   # The pre-ADR 0048 behaviour, reached only with RAW_SQL_ENFORCE=false.
   # The RAW_SQL_ENFORCE=false rerun of a parser or size rejection: the old regex check, then the query
   # as written (several statements answer the last one's rows), in its own transaction, rolled back,
-  # as thecore_raw when the protection is full (MDA-090). Its errors are the enforced path's.
+  # as thecore_raw when the protection is full (MDA-090). Every statement must be a SELECT: anything
+  # else could leave the role or the transaction. Its errors are the enforced path's.
   def legacy_execute(query, correlation_id = nil)
     raise Rejected, "only_single_select" unless query.strip.gsub(/\s+/, " ").upcase.match?(/^(WITH .+)?SELECT /)
+    raise Rejected, "only_single_select" unless only_selects?(query)
 
     conn = ActiveRecord::Base.connection
     rows = nil
