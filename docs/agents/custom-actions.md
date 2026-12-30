@@ -78,6 +78,17 @@ end
 
 `Api::V2::ApplicationController` (v3 too) then: answers 401 to a subject action without a valid subject token (a User's JWT included); sets the subject id param, dropping the client's value; renews the token in `Token`; puts `Access-Control-Allow-Headers` on every answer of a subject or subject login action, set before authentication so refusals carry it. `params[:response_headers]` set by any custom action is applied after it runs, `Token` only; a client-sent `response_headers` is dropped first. `info/ntp` (the `info_actions`) also answers a valid subject token, renewing it; otherwise it authenticates the User as before. A subject token never authenticates as a User anywhere. Tests declaring a probe action undo it with `Endpoints::X.forget_subject_action :name`.
 
+## OAuth sign-in for subjects (ADR 0008, model_driven_api#47)
+
+On when `SUBJECT_OAUTH_RETURN_URL` (the app's address, e.g. `https://app.example.com/#/`) is set at boot, with the providers of the Users' OAuth. The host says who may enter:
+
+```ruby
+# [:ok, subject], or [reason]: the code the app reads in ?error=
+Api::SubjectSession.oauth_resolver = ->(email:) { EmployeeOauthEligibility.resolve(email) }
+```
+
+`Api::SubjectOauth` (`lib/api/subject_oauth.rb`) registers a second OmniAuth stack under `/auth/subject` (`config/initializers/subject_oauth.rb`); `Api::V2::Auth::SubjectOauthController` answers its callback and its failures, always with a redirect to the return URL: the host's reason, `account_not_enabled` (no email claim, or no answer from the host), `cancelled`, `provider_error`. An accepted subject also ends in `provider_error` until the one-time login code is there. OmniAuth's failure handler is global: ours wraps Devise's and takes only its own stack's failures. Tests: `SubjectOauthProbe` (`test/support/`).
+
 ## PushSubscriber custom endpoints (`app/models/endpoints/push_subscriber.rb`)
 
 | Endpoint | Description |

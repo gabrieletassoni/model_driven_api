@@ -111,6 +111,10 @@ Register `https://yourdomain/auth/:provider/callback` as the redirect URI (`:pro
 
 The browser ends on the backend's page: a frontend on another origin does not see the token.
 
+### Sign-in of non-User subjects
+
+With `SUBJECT_OAUTH_RETURN_URL` set, the same providers also sign in the host's API subjects (e.g. employees who are not Users), when the host configures `Api::SubjectSession.oauth_resolver`. Register `https://yourdomain/auth/subject/:provider/callback` as a further redirect URI. The browser goes back to `SUBJECT_OAUTH_RETURN_URL` with `?error=` at its end: the host's reason (e.g. `account_not_enabled`), `cancelled` or `provider_error`. Entra ID needs a single-tenant `ENTRA_TENANT_ID`. In progress: an accepted sign-in does not open a session yet ([#47](https://github.com/gabrieletassoni/model_driven_api/issues/47)). See [ADR 0008](docs/adr/0008-oauth-sign-in-for-non-user-subjects.md).
+
 ### Register OAuth apps
 
 Both are **web application** registrations: the flow runs on the server with a client secret, so no SPA platform and no JavaScript origins are needed. Full steps, the sign-in rules and every variable: [thecore AUTHENTICATION.md](https://github.com/gabrieletassoni/thecore/blob/master/docs/AUTHENTICATION.md).
@@ -142,6 +146,9 @@ ENTRA_TENANT_ID=your-tenant-id
 # Google
 GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your-client-secret
+
+# Sign-in of non-User subjects: the app the browser goes back to; unset = off
+SUBJECT_OAUTH_RETURN_URL=https://app.example.com/#/
 
 # JWT
 SECRET_KEY_BASE=...
