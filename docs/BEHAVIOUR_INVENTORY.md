@@ -678,7 +678,7 @@ headers: the browser goes back with `?code=<login code>` (43 URL-safe characters
 
 **MDA-149 The return URL.** Only from the environment, whatever the request asks; the parameters go at its
 very end, after a `#`, with `&` when that part already has a query. Unset, or no http(s) address: no route,
-no middleware, 404. Read at boot.
+no middleware, 404 on the callback; the start's path is then the CRUD catch-all's (401 without a JWT). Read at boot.
 
 **MDA-150 The exchange.** Given a login code issued less than 60 seconds ago and the verifier of the
 challenge in the session when the subject came back (S256, RFC 7636), when the host's subject login action
@@ -699,7 +699,7 @@ session's CSRF token to `/auth/subject/:provider`, which redirects to the provid
 to that challenge's verifier only.
 
 **MDA-154 A start that cannot work.** A provider not configured, or a challenge missing or not 43 URL-safe
-Base64 characters → back to the app with `error=provider_error`, the reason in the log.
+Base64 characters, or a query Rails cannot read (`%FF`) → back to the app with `error=provider_error`, the reason in the log.
 
 **MDA-155 The start's page.** `Cache-Control: no-store`; a Content-Security-Policy of its own, whatever the
 host's: only its own script, no framing, no `form-action` (Chrome would refuse the redirect to the provider).

@@ -48,6 +48,8 @@ class SubjectOauthSettingsTest < ActionDispatch::IntegrationTest
       with_subject_oauth(return_url: return_url) do
         get '/auth/subject/google/callback'
         assert_response :not_found
+        get '/api/v2/auth/subject/google', params: { challenge: 'x' * 43 }
+        assert_response :unauthorized
       end
     end
   end

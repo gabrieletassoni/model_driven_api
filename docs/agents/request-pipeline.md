@@ -17,7 +17,7 @@
 | `application_controller.rb` | Base controller — auth, model extraction, all CRUD actions |
 | `authentication_controller.rb` | `POST /api/v2/authenticate` — email/password → JWT |
 | `auth/oauth_controller.rb` | OAuth2 callback for Google/Microsoft. `callback` takes the identity only from `request.env['omniauth.auth']` (set by the OmniAuth middleware on `/auth/:provider/callback`, which routes here directly, not via redirect), never from params (private ticket 5837); the token exchange `exchange_token` was removed in 3.15.0 (private ticket 5860) |
-| `auth/subject_oauth_controller.rb` | OAuth2 sign-in of non-User subjects: start (`/api/v2/auth/subject/:provider`, a page that POSTs to OmniAuth), callback (`/auth/subject/:provider/callback`) and failures, always a redirect to `SUBJECT_OAUTH_RETURN_URL` (ADR 0008, `docs/agents/custom-actions.md`) |
+| `auth/subject_oauth_controller.rb` | OAuth2 sign-in of non-User subjects: start (`/api/v2/auth/subject/:provider`, a page that POSTs to OmniAuth), callback (`/auth/subject/:provider/callback`) and failures; all but the start's page redirect to `SUBJECT_OAUTH_RETURN_URL` (ADR 0008, `docs/agents/custom-actions.md`) |
 | `info_controller.rb` | `/api/v2/info/*` — version, roles, schema, dsl, swagger, openapi, ntp, heartbeat, translations, settings |
 | `raw_controller.rb` | `POST /api/v2/raw/sql` — one plain SELECT through `SafeSqlExecutor` (READ ONLY, limits, errors 400 `{error, reason}`) |
 
@@ -71,6 +71,8 @@ GET    /api/v2/raw/sql
 POST   /api/v2/raw/sql
 GET    /api/v2/auth/:provider           → triggers OmniAuth
 POST   /api/v2/auth/:provider/callback
+GET    /api/v2/auth/subject/:provider?challenge=  → page that POSTs to /auth/subject/:provider (only with SUBJECT_OAUTH_RETURN_URL)
+GET|POST /auth/subject/:provider/callback         → redirect to the app (same)
 GET    /api/v2/:ctrl/custom_action/:action_name(/:id)
 POST   /api/v2/:ctrl/custom_action/:action_name
 ...    (PUT/PATCH/DELETE custom actions)

@@ -27,14 +27,14 @@ module Api
         # The app, on another origin, can only navigate here with a GET, while OmniAuth starts from a POST
         # with the session's token: this page sends it.
         def start
-          @provider = Api::SubjectOauth.providers.keys.find { |name| name == params[:provider] }
-          return provider_error('provider not configured') unless @provider
+          @started_provider = Api::SubjectOauth.providers.keys.find { |name| name == params[:provider] }
+          return provider_error('provider not configured') unless @started_provider
 
           challenge = params[:challenge]
           return provider_error('challenge missing or malformed') unless Api::SubjectOauth.challenge?(challenge)
 
           session[Api::SubjectOauth::CHALLENGE_KEY] = challenge
-          render_start_page("#{Api::SubjectOauth.path_prefix}/#{@provider}")
+          render_start_page("#{Api::SubjectOauth.path_prefix}/#{@started_provider}")
         end
 
         def callback
@@ -56,6 +56,13 @@ module Api
         end
 
         private
+
+        # Rails reads the parameters before rescue_from is there: a query it cannot read ends here.
+        def process_action(*)
+          super
+        rescue ActionController::BadRequest => e
+          provider_error("#{e.class}: #{e.message}")
+        end
 
         # It holds a token of the session: never stored.
         def render_start_page(action)
@@ -91,7 +98,7 @@ module Api
 
         # The configured provider's name, never the path's: that is whatever the client wrote.
         def provider
-          request.env['omniauth.strategy']&.name || @provider || 'unknown provider'
+          request.env['omniauth.strategy']&.name || @started_provider || 'unknown provider'
         end
       end
     end

@@ -44,6 +44,15 @@ class SubjectOauthStartTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'MDA-154 so does a query Rails cannot even read' do
+    with_subject_oauth do
+      ['challenge=%FF', 'challenge=a&challenge[x]=1'].each do |query|
+        get "/api/v2/auth/subject/google?#{query}"
+        assert_returned_to_app 'provider_error'
+      end
+    end
+  end
+
   test 'MDA-153 from the start to the session: the code answers to the verifier of the challenge it started with' do
     with_subject_oauth do
       submit start('google')
@@ -60,11 +69,13 @@ class SubjectOauthStartTest < ActionDispatch::IntegrationTest
 
   test 'MDA-155 the page of the start is stored nowhere, framed nowhere and runs its own script only' do
     with_subject_oauth do
+      behind_host_policy
       script = start('google').at_css('script').text
 
       assert_equal 'no-store', response.headers['Cache-Control']
       policy = response.headers['Content-Security-Policy']
       assert_includes policy, "script-src 'sha256-#{Digest::SHA256.base64digest(script)}'"
+      assert_not_includes policy, 'host.example'
       assert_includes policy, "default-src 'none'"
       assert_includes policy, "frame-ancestors 'none'"
       # Chrome applies it to the redirect of the form's POST too, to the provider.
@@ -73,6 +84,16 @@ class SubjectOauthStartTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  # Rails' middleware with a policy of the host's, which the API-only Dummy app does not have.
+  def behind_host_policy
+    policy = ActionDispatch::ContentSecurityPolicy.new { |csp| csp.script_src 'https://host.example' }
+    stack = ActionDispatch::ContentSecurityPolicy::Middleware.new(@session_app)
+    @session_app = lambda do |env|
+      stack.call(env.merge('action_dispatch.content_security_policy' => policy))
+    end
+    reset!
+  end
 
   # The app's navigation: the page it gets.
   def start(provider, challenge: CHALLENGE)
