@@ -264,6 +264,26 @@ class ApiRawSqlTest < ActionDispatch::IntegrationTest
     assert_empty logs
   end
 
+  test "MDA-090 the RAW_SQL_ENFORCE=false rerun takes only SELECT statements: none can leave the role or the transaction" do
+    setup_enforce_false
+    escape = "RESET ROLE; DELETE FROM roles WHERE name = 'raw-sql-a'; COMMIT"
+    with_env("RAW_SQL_ENFORCE" => "false") do
+      [
+        "SELECT 1; #{escape}; SELECT 1 AS result",
+        "SELECT 1; COMMIT; SELECT 1 AS result",
+        "SELECT 1; SET ROLE NONE; SELECT 1 AS result",
+        "SELECT 1; ROLLBACK"
+      ].each do |query|
+        raw_sql("v3", query)
+
+        assert_response 422, query
+        assert_equal({"error" => "raw_sql_rejected", "reason" => "only_single_select"}, body, query)
+      end
+    end
+
+    assert Role.exists?(name: "raw-sql-a")
+  end
+
   test "MDA-090 the RAW_SQL_ENFORCE=false rerun runs as thecore_raw and answers the enforced body" do
     setup_enforce_false
     with_env("RAW_SQL_ENFORCE" => "false") do
