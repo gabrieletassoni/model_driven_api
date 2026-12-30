@@ -504,7 +504,7 @@ Actions that are not CRUD: `Api::CustomActionDispatcher` (`lib/api/custom_action
 (`/:ctrl/custom_action/:action_name(/:id)` in v2 and v3, all verbs), `ApiSubjectSessionRequests`
 (`lib/concerns/api_subject_session_requests.rb`), `Api::SubjectSession` (`lib/api/subject_session.rb`,
 ADR 0007) `EndpointValidationError` (`lib/endpoint_validation_error.rb`) and the subjects' OAuth sign-in
-(`Api::SubjectOauth`, `Api::V2::Auth::SubjectOauthController`, ADR 0008). Removed in 3.25.0 (#20):
+(`Api::SubjectOauth`, `Api::SubjectLoginCode`, `Api::V2::Auth::SubjectOauthController`, ADR 0008). Removed in 3.25.0 (#20):
 `validate_request`, the unused private `get_type`, and the shipped sample `Endpoints::TestApi`/`TestApi`
 (now a Dummy app sample, MDA-074).
 
@@ -549,9 +549,12 @@ analytics), MyApp maintenance (report, free report, free task, messages, push).
 | MDA-144 | host contract | confirmed | `test/requests/api/subject_oauth_test.rb` |
 | MDA-145 | host contract | confirmed | `test/requests/api/subject_oauth_failures_test.rb` |
 | MDA-146 | security | confirmed | `test/requests/api/subject_oauth_test.rb` |
-| MDA-147 | security | confirmed | `test/requests/api/subject_oauth_test.rb` |
+| MDA-147 | security | confirmed | `test/requests/api/subject_oauth_test.rb`, `test/requests/api/subject_login_code_test.rb` |
 | MDA-148 | security | confirmed | `test/requests/api/subject_oauth_settings_test.rb` |
 | MDA-149 | security | confirmed | `test/requests/api/subject_oauth_settings_test.rb`, `test/initializers/subject_oauth_boot_test.rb` |
+| MDA-150 | host contract | confirmed | `test/requests/api/subject_login_code_test.rb` |
+| MDA-151 | security | confirmed | `test/requests/api/subject_login_code_refusals_test.rb` |
+| MDA-152 | security | confirmed | `test/requests/api/subject_login_code_test.rb` |
 
 **MDA-058 Two ways to call an action.** Given an endpoint action `Endpoints::Role#echo(params)`
 returning `[body, 201]`, when `GET /api/v2/roles/custom_action/echo` (or `/api/v3/...`, or any verb on
@@ -664,7 +667,7 @@ no strategy verified → `provider_error`. A blank email → `account_not_enable
 trying another claim, and the log says `the provider sent no email claim`.
 
 **MDA-147 Accepted, or no answer.** `[:ok, subject]` creates no User and puts no token in the URL or the
-headers; until the login code exists (#47) it ends in `provider_error`. No resolver, or one that raises →
+headers: the browser goes back with `?code=<login code>` (43 URL-safe characters). No resolver, or one that raises →
 `provider_error`; one that answers nothing → `account_not_enabled`. No email in the log.
 
 **MDA-148 Entra ID on a single tenant.** With `ENTRA_TENANT_ID` missing, `common`, `organizations`,
@@ -673,6 +676,18 @@ headers; until the login code exists (#47) it ends in `provider_error`. No resol
 **MDA-149 The return URL.** Only from the environment, whatever the request asks; the parameters go at its
 very end, after a `#`, with `&` when that part already has a query. Unset, or no http(s) address: no route,
 no middleware, 404. Read at boot.
+
+**MDA-150 The exchange.** Given a login code issued less than 60 seconds ago and the verifier of the
+challenge in the session when the subject came back (S256, RFC 7636), when the host's subject login action
+calls `Api::SubjectLoginCode.redeem(code:, verifier:)`, then the subject, once.
+
+**MDA-151 No session.** `redeem` answers nil, whatever is wrong: a code unknown, spent, 60 seconds old or no
+string, a wrong or missing verifier (which spends the code), a subject no longer there. Without a challenge in
+the session an accepted subject gets no code: `provider_error`, no email in the log. A challenge serves one
+sign-in.
+
+**MDA-152 The table.** `subject_login_codes` keeps the SHA-256 of the code, never the code; each issue deletes
+the expired rows. No CRUD (404), no `info/schema`, no `raw/sql` (MDA-093).
 
 ## PushSubscriber endpoints
 
@@ -853,7 +868,7 @@ one is PostgreSQL's to refuse (`query_error`).
 **MDA-093 The grants.** `RawSqlGrants.apply!` (superuser only, one transaction, idempotent) makes
 `thecore_raw` `NOLOGIN NOINHERIT` without superuser/createrole/bypassrls; `REVOKE ALL` then `SELECT`
 on every table, partitioned and foreign table in the current schema except `ldap_servers`,
-`thecore_settings`, `used_tokens`, `push_subscribers`, `action_mailbox_inbound_emails`,
+`thecore_settings`, `used_tokens`, `push_subscribers`, `subject_login_codes`, `action_mailbox_inbound_emails`,
 `integration_logs`; a per-column grant leaving out names matching
 `passw|secret|token|_key|crypt|salt|certificate|otp|ssn|cvv|cvc`; only `security_invoker` views;
 default privileges for new tables; `EXECUTE` on every `pg_catalog` overload of `DENIED_FUNCTIONS`

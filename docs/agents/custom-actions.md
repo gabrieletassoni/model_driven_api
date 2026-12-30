@@ -87,7 +87,21 @@ On when `SUBJECT_OAUTH_RETURN_URL` (the app's address, e.g. `https://app.example
 Api::SubjectSession.oauth_resolver = ->(email:) { EmployeeOauthEligibility.resolve(email) }
 ```
 
-`Api::SubjectOauth` (`lib/api/subject_oauth.rb`) registers a second OmniAuth stack under `/auth/subject` (`config/initializers/subject_oauth.rb`); `Api::V2::Auth::SubjectOauthController` answers its callback and its failures, always with a redirect to the return URL: the host's reason, `account_not_enabled` (no email claim, or no answer from the host), `cancelled`, `provider_error`. An accepted subject also ends in `provider_error` until the one-time login code is there. OmniAuth's failure handler is global: ours wraps Devise's and takes only its own stack's failures. Tests: `SubjectOauthProbe` (`test/support/`).
+`Api::SubjectOauth` (`lib/api/subject_oauth.rb`) registers a second OmniAuth stack under `/auth/subject` (`config/initializers/subject_oauth.rb`); `Api::V2::Auth::SubjectOauthController` answers its callback and its failures, always with a redirect to the return URL: the host's reason, `account_not_enabled` (no email claim, or no answer from the host), `cancelled`, `provider_error`. An accepted subject goes back with `?code=`, a one-time login code (60 seconds) bound to the challenge in `session[Api::SubjectOauth::CHALLENGE_KEY]`, `provider_error` without one (always, until the start that leaves it there is done: #47). OmniAuth's failure handler is global: ours wraps Devise's and takes only its own stack's failures. Tests: `SubjectOauthProbe`, `LoginCodeProbe` (`test/support/`).
+
+The host exchanges the code in a subject login action of its own, one refusal for every reason:
+
+```ruby
+def exchange_login_code(params)
+  employee = Api::SubjectLoginCode.redeem(code: params[:code], verifier: params[:verifier])
+  return [{ error: "login_code_invalid" }, 422] unless employee
+
+  params[:response_headers] = { "Token" => Api::SubjectSession.issue(employee) }
+  [{ id: employee.id }, 200]
+end
+```
+
+`Api::SubjectLoginCode` (`lib/api/subject_login_code.rb`, autoloaded) is deliberately not an `ApplicationRecord`: never move it to `app/models`, where CRUD, OpenAPI and RailsAdmin would list it.
 
 ## PushSubscriber custom endpoints (`app/models/endpoints/push_subscriber.rb`)
 

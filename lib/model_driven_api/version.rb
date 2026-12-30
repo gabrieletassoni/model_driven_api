@@ -1,3 +1,3 @@
 module ModelDrivenApi
-  VERSION = "3.27.1".freeze
+  VERSION = "3.28.0".freeze
 end

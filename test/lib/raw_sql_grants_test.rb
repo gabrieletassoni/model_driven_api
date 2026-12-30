@@ -42,7 +42,7 @@ class RawSqlGrantsTest < ActiveSupport::TestCase
   test "MDA-093 denies every column of the excluded tables" do
     raw_grants
 
-    %w[ldap_servers thecore_settings used_tokens push_subscribers].each do |table|
+    %w[ldap_servers thecore_settings used_tokens push_subscribers subject_login_codes].each do |table|
       assert_equal false, readable?(table, "id"), "#{table}.id is readable"
     end
   end

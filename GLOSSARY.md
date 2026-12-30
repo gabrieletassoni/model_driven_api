@@ -38,6 +38,10 @@ _Avoid_: employee action (the host's name for it), public action
 A public Custom Action declared with `subject_login_action` that starts a subject session (e.g. an OTP exchange), handing the token out through `params[:response_headers]`.
 _Avoid_: login endpoint
 
+**Login code**:
+The one-time code, valid 60 seconds, an API subject's accepted OAuth sign-in goes back to the app with (`Api::SubjectLoginCode`, ADR 0008); a Subject login action exchanges it, with the verifier of the challenge the app started with, for the session token.
+_Avoid_: authorization code (the provider's), OTP, token
+
 ### API versioning
 
 **API v2**:

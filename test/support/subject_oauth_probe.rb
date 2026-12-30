@@ -3,7 +3,8 @@
 # The OAuth sign-in of non-User subjects as on an installation that has it on: the return URL and the
 # providers in the environment, the routes redrawn, and the subjects' OmniAuth stack in front of the
 # Dummy app with a session of its own (the Dummy app is API only, and at its boot no provider is
-# configured). OmniAuth runs in test mode: @provider_answer is what the provider says.
+# configured). OmniAuth runs in test mode: return_from says what the provider answers. @started_with is
+# the challenge the browser started the sign-in with, if any.
 module SubjectOauthProbe
   extend ActiveSupport::Concern
 
@@ -37,9 +38,17 @@ module SubjectOauthProbe
     return Rails.application unless Api::SubjectOauth.enabled?
 
     Api::SubjectOauth.handle_failures!
-    stack = OmniAuth::Builder.new(Rails.application) { Api::SubjectOauth.register_providers(self) }
+    stack = started_sign_in(OmniAuth::Builder.new(Rails.application) { Api::SubjectOauth.register_providers(self) })
     cache = ActiveSupport::Cache::MemoryStore.new
     ActionDispatch::Cookies.new(ActionDispatch::Session::CacheStore.new(stack, cache: cache, key: '_probe'))
+  end
+
+  # Leaves in the session what the start of the sign-in does.
+  def started_sign_in(stack)
+    lambda do |env|
+      env['rack.session'][Api::SubjectOauth::CHALLENGE_KEY] = @started_with if @started_with
+      stack.call(env)
+    end
   end
 
   def app = @session_app || super

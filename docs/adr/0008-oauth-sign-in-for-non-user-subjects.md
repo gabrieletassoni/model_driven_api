@@ -21,8 +21,16 @@ the browser on a JSON page of the backend, where an app on another origin never 
   can change it (no open redirect). `error=` goes at the very end of the URL, after the `#` of an app with
   hash routing. Besides the host's reasons: `cancelled` (the provider's `access_denied`) and
   `provider_error` for everything else, a lost OmniAuth state or an exception included.
-- **Never a token in a URL**: an accepted subject will get a one-time login code to exchange for the session
-  token. Until that is there (next step of #47) an accepted sign-in ends in `provider_error`.
+- **Never a token in a URL**: an accepted subject goes back with `code=`, a one-time login code
+  (`Api::SubjectLoginCode`, 32 random bytes, 60 seconds, only its digest stored) that the app exchanges for
+  the session token through the host's own subject login action, which decides what else it answers.
+- **The code works only in the browser that started** (PKCE's S256, RFC 7636, between the app and this
+  backend): the start leaves the app's challenge in the session, the code is bound to it, the exchange wants
+  its verifier. It replaces the login-CSRF protection lost by starting with a GET from another origin, and
+  makes a code read in a log or a history useless. No challenge, no code: `provider_error`. A wrong verifier
+  spends the code; every refusal of the exchange is the same.
+- **The codes' table is no resource**: a row opens a session, so `Api::SubjectLoginCode` is not an
+  `ApplicationRecord` and lives in `lib/`, out of CRUD, OpenAPI and RailsAdmin, and `raw/sql` cannot read it.
 - **Off by default**: without a valid return URL there is no route and no middleware.
 
 ## Considered options
