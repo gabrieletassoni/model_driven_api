@@ -87,12 +87,4 @@ class SubjectOauthTest < ActionDispatch::IntegrationTest
       end
     end
   end
-
-  private
-
-  def capture_errors(&)
-    errors = []
-    Rails.logger.stub(:error, ->(message = nil, &_blk) { errors << message.to_s }, &)
-    errors
-  end
 end

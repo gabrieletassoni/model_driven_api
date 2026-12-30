@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+## [3.27.1] - 2026-12-30
+
+### Security
+- The subjects' OAuth callback has Rails' forgery protection (MDA-145, CodeQL `rb/csrf-protection-not-enabled`):
+  a POST without the session's token ends in `provider_error` and never reaches the host's rule. The
+  provider's return is a GET, protected by OmniAuth's state, and does not change.
+
 ## [3.27.0] - 2026-12-30
 
 ### Added
