@@ -10,6 +10,7 @@ Rails.application.routes.draw do
     end
     # The same for the sign-in of non-User subjects (Api::SubjectOauth, ADR 0008).
     if Api::SubjectOauth.enabled?
+      get "/api/v2/auth/subject/:provider", to: "api/v2/auth/subject_oauth#start"
       match "/auth/subject/:provider/callback", to: "api/v2/auth/subject_oauth#callback", via: [:get, :post]
     end
     namespace :api, constraints: { format: :json } do

@@ -555,6 +555,9 @@ analytics), MyApp maintenance (report, free report, free task, messages, push).
 | MDA-150 | host contract | confirmed | `test/requests/api/subject_login_code_test.rb` |
 | MDA-151 | security | confirmed | `test/requests/api/subject_login_code_refusals_test.rb` |
 | MDA-152 | security | confirmed | `test/requests/api/subject_login_code_test.rb` |
+| MDA-153 | host contract | confirmed | `test/requests/api/subject_oauth_start_test.rb` |
+| MDA-154 | host contract | confirmed | `test/requests/api/subject_oauth_start_test.rb` |
+| MDA-155 | security | confirmed | `test/requests/api/subject_oauth_start_test.rb` |
 
 **MDA-058 Two ways to call an action.** Given an endpoint action `Endpoints::Role#echo(params)`
 returning `[body, 201]`, when `GET /api/v2/roles/custom_action/echo` (or `/api/v3/...`, or any verb on
@@ -688,6 +691,18 @@ sign-in.
 
 **MDA-152 The table.** `subject_login_codes` keeps the SHA-256 of the code, never the code; each issue deletes
 the expired rows. No CRUD (404), no `info/schema`, no `raw/sql` (MDA-093).
+
+**MDA-153 The start.** Given `SUBJECT_OAUTH_RETURN_URL` and a configured provider, when the app navigates to
+`GET /api/v2/auth/subject/:provider?challenge=<S256 of its verifier>`, then a page that at once POSTs the
+session's CSRF token to `/auth/subject/:provider`, which redirects to the provider with
+`prompt=select_account` and the subjects' redirect URI. The code the subject comes back with (MDA-150) answers
+to that challenge's verifier only.
+
+**MDA-154 A start that cannot work.** A provider not configured, or a challenge missing or not 43 URL-safe
+Base64 characters → back to the app with `error=provider_error`, the reason in the log.
+
+**MDA-155 The start's page.** `Cache-Control: no-store`; a Content-Security-Policy of its own, whatever the
+host's: only its own script, no framing, no `form-action` (Chrome would refuse the redirect to the provider).
 
 ## PushSubscriber endpoints
 

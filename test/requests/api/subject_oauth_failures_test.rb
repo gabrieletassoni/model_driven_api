@@ -26,9 +26,11 @@ class SubjectOauthFailuresTest < ActionDispatch::IntegrationTest
   end
 
   test 'MDA-145 a start the CSRF check refuses goes back to the app too' do
-    with_subject_oauth do
-      post '/auth/subject/google'
-      assert_returned_to_app 'provider_error'
+    with_forgery_protection do
+      with_subject_oauth do
+        post '/auth/subject/google'
+        assert_returned_to_app 'provider_error'
+      end
     end
   end
 
@@ -57,17 +59,5 @@ class SubjectOauthFailuresTest < ActionDispatch::IntegrationTest
         assert_match(/InvalidAuthenticityToken/, logged.join)
       end
     end
-  end
-
-  private
-
-  # On in every environment but test, where Rails turns it off.
-  def with_forgery_protection
-    controller = Api::V2::Auth::SubjectOauthController
-    before = controller.allow_forgery_protection
-    controller.allow_forgery_protection = true
-    yield
-  ensure
-    controller.allow_forgery_protection = before
   end
 end
