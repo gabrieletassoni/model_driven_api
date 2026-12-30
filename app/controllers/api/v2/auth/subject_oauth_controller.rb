@@ -7,6 +7,12 @@ module Api
       # Every answer is a redirect to the app. The identity comes only from request.env['omniauth.auth'],
       # which OmniAuth sets after verifying the sign-in with the provider, never from parameters.
       class SubjectOauthController < ActionController::API
+        # The provider comes back with a GET, which OmniAuth's state protects; a POST needs the session's
+        # token, so a forged one ends in provider_error (below) and the host is never asked.
+        include ActionController::RequestForgeryProtection
+
+        protect_from_forgery with: :exception
+
         # Last resort: the browser never stays on an error page of the backend.
         rescue_from(StandardError) { |error| provider_error("#{error.class}: #{error.message}") }
 

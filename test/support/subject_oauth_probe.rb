@@ -56,4 +56,11 @@ module SubjectOauthProbe
     assert_response :redirect
     assert_equal "https://app.example.com/#/?error=#{error}", response.location
   end
+
+  # What the block logs as an error.
+  def capture_errors(&)
+    errors = []
+    Rails.logger.stub(:error, ->(message = nil, &_blk) { errors << message.to_s }, &)
+    errors
+  end
 end

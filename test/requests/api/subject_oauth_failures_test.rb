@@ -42,4 +42,32 @@ class SubjectOauthFailuresTest < ActionDispatch::IntegrationTest
 
     assert_equal 418, answer.first
   end
+
+  test 'MDA-145 a POST to the callback without the CSRF token never reaches the host' do
+    Api::SubjectSession.oauth_resolver = ->(**) { flunk 'the host is not asked about a forged request' }
+
+    with_forgery_protection do
+      with_subject_oauth do
+        OmniAuth.config.test_mode = true
+        OmniAuth.config.mock_auth[:google] = OmniAuth::AuthHash.new(provider: 'google', uid: '1',
+                                                                    info: { email: 'known@example.com' })
+        logged = capture_errors { post '/auth/subject/google/callback' }
+
+        assert_returned_to_app 'provider_error'
+        assert_match(/InvalidAuthenticityToken/, logged.join)
+      end
+    end
+  end
+
+  private
+
+  # On in every environment but test, where Rails turns it off.
+  def with_forgery_protection
+    controller = Api::V2::Auth::SubjectOauthController
+    before = controller.allow_forgery_protection
+    controller.allow_forgery_protection = true
+    yield
+  ensure
+    controller.allow_forgery_protection = before
+  end
 end

@@ -656,7 +656,8 @@ and bearer token.
 
 **MDA-145 Failures.** Cancelled at the provider (`access_denied`) → `error=cancelled`; any other OmniAuth
 failure (lost state, provider unreachable, a start without the CSRF token) → `error=provider_error`, its
-reason in the log. A failure of the Users' sign-in stays with the handler it had (Devise's).
+reason in the log. A POST to the callback without the session's CSRF token → `provider_error` too, and the
+host is not asked (3.27.1). A failure of the Users' sign-in stays with the handler it had (Devise's).
 
 **MDA-146 Verified email only.** The email is `request.env["omniauth.auth"]`'s, never a parameter; a callback
 no strategy verified → `provider_error`. A blank email → `account_not_enabled` without asking the host or
