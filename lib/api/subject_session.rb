@@ -27,6 +27,11 @@ module Api
     # Access-Control-Allow-Headers on every answer of a subject-facing action, refusals included.
     mattr_accessor :cors_allow_headers, default: "Authorization, Content-Type"
 
+    # Who an OAuth sign-in belongs to (Api::SubjectOauth, ADR 0008): a lambda taking `email:`, the one
+    # the provider verified, and returning [:ok, subject] or [reason], the refusal the app reads
+    # (e.g. [:account_not_enabled]).
+    mattr_accessor :oauth_resolver
+
     class << self
       def enabled?
         !finder.nil?

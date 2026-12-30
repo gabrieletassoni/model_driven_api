@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+## [3.27.0] - 2026-12-30
+
+### Added
+- OAuth sign-in for non-User subjects, first step ([#47](https://github.com/gabrieletassoni/model_driven_api/issues/47),
+  ADR 0008, MDA-144..149): the provider's callback on `/auth/subject/:provider/callback`, the host's rule
+  (`Api::SubjectSession.oauth_resolver`), refusals and failures sent back to the app. Off unless
+  `SUBJECT_OAUTH_RETURN_URL` is set. It opens no session yet: an accepted sign-in ends in `provider_error`
+  until the one-time login code is there. The Users' OAuth sign-in does not change.
+
+### Changed
+- Needs thecore_auth_commons 3.20 (`ThecoreAuthCommons.oauth_providers`).
+
 ## [3.26.3] - 2026-12-30
 
 ### Security

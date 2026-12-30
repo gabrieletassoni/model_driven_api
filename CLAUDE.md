@@ -7,12 +7,12 @@ Every request goes through `Api::V2::ApplicationController` (v3 inherits it): JW
 ## Where things are
 
 ```
-app/controllers/api/v2/  application (core CRUD + auth), authentication, auth/oauth, info, raw (SQL)
+app/controllers/api/v2/  application (core CRUD + auth), authentication, auth/{oauth,subject_oauth}, info, raw (SQL)
 app/controllers/api/v3/  JSON:API layer on v2: application, authentication, info, raw, users
 app/models/endpoints/    push_subscriber.rb (custom endpoints)
 lib/model_driven_api.rb  gem entrypoint (explicit requires: pagy, jsonapi/serializer)
 lib/model_driven_api/    engine.rb, version.rb, current.rb (per-request state)
-lib/api/                 model_resolver, custom_action_dispatcher, subject_session, resource_attribute_set, hidden_secrets, v2/request_json_attrs,
+lib/api/                 model_resolver, custom_action_dispatcher, subject_session, subject_oauth, resource_attribute_set, hidden_secrets, v2/request_json_attrs,
                          open_api/{base,v2,v3}, v3/serializer_factory
 lib/                     json_web_token.rb, safe_sql_executor.rb, non_crud_endpoints.rb, concerns/
 config/initializers/     default_json_attrs_registration.rb, request_json_attrs.rb
@@ -70,6 +70,7 @@ Tests run on PostgreSQL only, never SQLite, minitest only (no RSpec since 3.24.0
 - A user's JWT is read only from `Authorization: Bearer <jwt>` (3.25.0); machine tokens only through the `Authorize<Header>` commands.
 - Public custom actions (`public_action`) skip JWT and CanCan; `params[:current_user_id]` is nil there (a client's value is dropped). Other custom actions get CanCan's `authorize! :<action>` only when `security.authorize_custom_actions` is on (default off, 3.25.0); an action is a method the endpoint class or its modules define, never an inherited `Object`/`NonCrudEndpoints` one.
 - Subject sessions (ADR 0007, `docs/agents/custom-actions.md`): a non-User subject's token (`Api::SubjectSession`) is signed with its own derived key and must never authenticate as a User, nor a User's JWT as a subject; subject actions take the subject id only from the token (client value dropped); endpoints may set only the `Token` response header.
+- Subjects' OAuth sign-in (ADR 0008): identity only from `omniauth.auth`, no `users` row, never a token in a URL, the return URL only from `SUBJECT_OAUTH_RETURN_URL`, Entra ID never on a shared tenant.
 - Custom-action and v3 raw SQL responses are plain JSON, never JSON:API envelopes.
 - User SQL (`raw/sql`) goes only through `SafeSqlExecutor`: never `connection.execute` it, never return PostgreSQL's message (host ADR 0048); it runs as the `thecore_raw` role, whose grants `rails thecore:db:raw_grants` rebuilds after every `thecore:db:seed`. Reduced protection fails closed (`protection_reduced`) unless `RAW_SQL_ALLOW_REDUCED=true`; the opt-in `RAW_SQL_ENFORCE=false` fallback reruns only parser/size rejections, as `thecore_raw` when protected, never `not_permitted` (3.25.0, #22).
 - `info/settings` never returns a Secret setting's value (`null`, `ThecoreSettings::Setting.secret_key?`): never add an endpoint that returns `raw` of a secret.

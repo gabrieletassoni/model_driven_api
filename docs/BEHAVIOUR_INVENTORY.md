@@ -503,7 +503,8 @@ Actions that are not CRUD: `Api::CustomActionDispatcher` (`lib/api/custom_action
 `public_custom_action?`, `endpoint_model_name` (v2 controller), the custom-action routes
 (`/:ctrl/custom_action/:action_name(/:id)` in v2 and v3, all verbs), `ApiSubjectSessionRequests`
 (`lib/concerns/api_subject_session_requests.rb`), `Api::SubjectSession` (`lib/api/subject_session.rb`,
-ADR 0007) and `EndpointValidationError` (`lib/endpoint_validation_error.rb`). Removed in 3.25.0 (#20):
+ADR 0007) `EndpointValidationError` (`lib/endpoint_validation_error.rb`) and the subjects' OAuth sign-in
+(`Api::SubjectOauth`, `Api::V2::Auth::SubjectOauthController`, ADR 0008). Removed in 3.25.0 (#20):
 `validate_request`, the unused private `get_type`, and the shipped sample `Endpoints::TestApi`/`TestApi`
 (now a Dummy app sample, MDA-074).
 
@@ -545,6 +546,12 @@ analytics), MyApp maintenance (report, free report, free task, messages, push).
 | MDA-072 | other | confirmed | `test/lib/non_crud_endpoints_test.rb` |
 | MDA-073 | other | confirmed | `test/requests/api/custom_actions_test.rb` |
 | MDA-074 | security | confirmed | `test/requests/api/custom_actions_test.rb` |
+| MDA-144 | host contract | confirmed | `test/requests/api/subject_oauth_test.rb` |
+| MDA-145 | host contract | confirmed | `test/requests/api/subject_oauth_failures_test.rb` |
+| MDA-146 | security | confirmed | `test/requests/api/subject_oauth_test.rb` |
+| MDA-147 | security | confirmed | `test/requests/api/subject_oauth_test.rb` |
+| MDA-148 | security | confirmed | `test/requests/api/subject_oauth_settings_test.rb` |
+| MDA-149 | security | confirmed | `test/requests/api/subject_oauth_settings_test.rb`, `test/initializers/subject_oauth_boot_test.rb` |
 
 **MDA-058 Two ways to call an action.** Given an endpoint action `Endpoints::Role#echo(params)`
 returning `[body, 201]`, when `GET /api/v2/roles/custom_action/echo` (or `/api/v3/...`, or any verb on
@@ -640,6 +647,31 @@ only concrete ActiveRecord models through. The sample lives in the Dummy app
 `Endpoints::TestApi#test` answered any authenticated user in every host, echoing the caller's params
 and bearer token.
 
+
+**MDA-144 A subject back from the provider.** Given `SUBJECT_OAUTH_RETURN_URL` =
+`https://app.example.com/#/` and a configured provider, when the browser comes back on
+`/auth/subject/:provider/callback`, then `Api::SubjectSession.oauth_resolver` is called with the verified
+`email:` and its `[reason]` sends the browser to `https://app.example.com/#/?error=<reason>`. The Users'
+`/auth/:provider/callback` (MDA-020) answers as before.
+
+**MDA-145 Failures.** Cancelled at the provider (`access_denied`) → `error=cancelled`; any other OmniAuth
+failure (lost state, provider unreachable, a start without the CSRF token) → `error=provider_error`, its
+reason in the log. A failure of the Users' sign-in stays with the handler it had (Devise's).
+
+**MDA-146 Verified email only.** The email is `request.env["omniauth.auth"]`'s, never a parameter; a callback
+no strategy verified → `provider_error`. A blank email → `account_not_enabled` without asking the host or
+trying another claim, and the log says `the provider sent no email claim`.
+
+**MDA-147 Accepted, or no answer.** `[:ok, subject]` creates no User and puts no token in the URL or the
+headers; until the login code exists (#47) it ends in `provider_error`. No resolver, or one that raises →
+`provider_error`; one that answers nothing → `account_not_enabled`. No email in the log.
+
+**MDA-148 Entra ID on a single tenant.** With `ENTRA_TENANT_ID` missing, `common`, `organizations`,
+`consumers` or the id of `consumers`, in any letter case, the subjects' stack has no `microsoft`.
+
+**MDA-149 The return URL.** Only from the environment, whatever the request asks; the parameters go at its
+very end, after a `#`, with `&` when that part already has a query. Unset, or no http(s) address: no route,
+no middleware, 404. Read at boot.
 
 ## PushSubscriber endpoints
 

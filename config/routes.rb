@@ -8,6 +8,10 @@ Rails.application.routes.draw do
       match "/auth/:provider/callback", to: "api/v2/auth/oauth#callback", via: [:get, :post], defaults: { format: :json }
       match "/auth/failure", to: redirect("/api/v2/auth/failure"), via: [:get, :post]
     end
+    # The same for the sign-in of non-User subjects (Api::SubjectOauth, ADR 0008).
+    if Api::SubjectOauth.enabled?
+      match "/auth/subject/:provider/callback", to: "api/v2/auth/subject_oauth#callback", via: [:get, :post]
+    end
     namespace :api, constraints: { format: :json } do
       namespace :v3 do
         resources :users
