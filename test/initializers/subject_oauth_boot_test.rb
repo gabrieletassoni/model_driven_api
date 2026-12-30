@@ -9,8 +9,8 @@ class SubjectOauthBootTest < ActiveSupport::TestCase
   PROBE = <<~'RUBY'
     ENV.delete('REDIS_URL')
     require File.expand_path('test/dummy/config/environment', Dir.pwd)
-    route = begin
-      Rails.application.routes.recognize_path('/auth/subject/google/callback')[:controller]
+    route, start = %w[/auth/subject/google/callback /api/v2/auth/subject/google].map do |path|
+      Rails.application.routes.recognize_path(path).values_at(:controller, :action).join('#')
     rescue ActionController::RoutingError
       'none'
     end
@@ -19,6 +19,7 @@ class SubjectOauthBootTest < ActiveSupport::TestCase
                                                                           'omniauth.error.type' => :access_denied)
     puts "RESULT_STACKS=#{Rails.application.middleware.count { |m| m.klass == OmniAuth::Builder }}"
     puts "RESULT_ROUTE=#{route}"
+    puts "RESULT_START=#{start.start_with?('api/v2/auth/') ? start : 'none'}"
     puts "RESULT_FAILURE=#{OmniAuth.config.on_failure.call(env)[1]['location'] rescue 'none'}"
   RUBY
 
@@ -26,12 +27,13 @@ class SubjectOauthBootTest < ActiveSupport::TestCase
     result = boot('SUBJECT_OAUTH_RETURN_URL' => 'https://app.example.com/#/')
 
     assert_equal '2', result['STACKS']
-    assert_equal 'api/v2/auth/subject_oauth', result['ROUTE']
+    assert_equal 'api/v2/auth/subject_oauth#callback', result['ROUTE']
+    assert_equal 'api/v2/auth/subject_oauth#start', result['START']
     assert_equal 'https://app.example.com/#/?error=cancelled', result['FAILURE']
   end
 
   test 'MDA-149 without it nothing is added' do
-    assert_equal({ 'STACKS' => '1', 'ROUTE' => 'none', 'FAILURE' => 'none' }, boot({}))
+    assert_equal({ 'STACKS' => '1', 'ROUTE' => 'none', 'START' => 'none', 'FAILURE' => 'none' }, boot({}))
   end
 
   private

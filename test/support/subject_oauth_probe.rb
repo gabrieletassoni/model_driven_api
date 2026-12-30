@@ -66,6 +66,17 @@ module SubjectOauthProbe
     assert_equal "https://app.example.com/#/?error=#{error}", response.location
   end
 
+  # On in every environment but test, where Rails turns it off: OmniAuth's check of the start reads
+  # ActionController::Base's, the controller its own.
+  def with_forgery_protection
+    controllers = [ActionController::Base, Api::V2::Auth::SubjectOauthController]
+    before = controllers.map(&:allow_forgery_protection)
+    controllers.each { |controller| controller.allow_forgery_protection = true }
+    yield
+  ensure
+    controllers.zip(before) { |controller, value| controller.allow_forgery_protection = value }
+  end
+
   # What the block logs as an error.
   def capture_errors(&)
     errors = []

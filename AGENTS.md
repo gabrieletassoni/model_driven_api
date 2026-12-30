@@ -17,6 +17,7 @@ app/
     application_controller.rb     # all CRUD logic + auth hooks (plain JSON)
     authentication_controller.rb
     auth/oauth_controller.rb      # Google/Microsoft OAuth2
+    auth/subject_oauth_controller.rb # the same for non-User subjects: start, callback, failures (ADR 0008)
     info_controller.rb            # meta endpoints (schema, openapi, heartbeat …)
     raw_controller.rb             # one SELECT via SafeSqlExecutor; returns { result: … }
   controllers/api/v3/
@@ -213,6 +214,7 @@ end
 | `ALLOW_MULTISESSIONS` | `"true"` | `"false"` enables token blacklisting via `used_tokens` |
 | `ENTRA_CLIENT_ID/SECRET/TENANT_ID` | — | Enables Microsoft OAuth routes |
 | `GOOGLE_CLIENT_ID/SECRET` | — | Enables Google OAuth routes |
+| `SUBJECT_OAUTH_RETURN_URL` | unset (off) | OAuth sign-in of non-User subjects: the app the browser goes back to (ADR 0008) |
 | `RAILS_RELATIVE_URL_ROOT` | `/` | Scope prefix for all routes |
 | `CORS_ORIGINS` | unset (any origin) | Comma-separated origins allowed cross-origin on `/api/*`, `/cable`, `/rails/active_storage/*` (3.25.0) and the Active Storage routes under `config.active_storage.routes_prefix` (`/blobs/*`, `/disk/*`, `/representations/*` with prefix `/`, 3.25.2) |
 | `MODEL_DRIVEN_API_MAX_PAGE_SIZE` | `1000` | Largest v3 `page[size]` (3.25.0) |

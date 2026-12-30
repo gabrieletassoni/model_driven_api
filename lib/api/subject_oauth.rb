@@ -12,6 +12,11 @@ module Api
     CHALLENGE_KEY = 'subject_oauth_challenge'
 
     class << self
+      # Whether +value+ is an S256 challenge (RFC 7636): a SHA-256 in URL-safe Base64, no padding.
+      def challenge?(value)
+        value.is_a?(String) && value.match?(/\A[\w-]{43}\z/)
+      end
+
       # Where the subjects' OmniAuth stack answers, under RAILS_RELATIVE_URL_ROOT as the routes.
       def path_prefix
         "#{ENV.fetch('RAILS_RELATIVE_URL_ROOT', '/').chomp('/')}/auth/subject"

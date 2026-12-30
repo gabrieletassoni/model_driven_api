@@ -29,6 +29,11 @@ the browser on a JSON page of the backend, where an app on another origin never 
   its verifier. It replaces the login-CSRF protection lost by starting with a GET from another origin, and
   makes a code read in a log or a history useless. No challenge, no code: `provider_error`. A wrong verifier
   spends the code; every refusal of the exchange is the same.
+- **The start is a GET that ends in a POST**: an app on another origin can only navigate, and OmniAuth starts
+  only from a POST with the session's CSRF token, whose configuration (shared with the Users' sign-in) stays
+  as it is. So `GET /api/v2/auth/subject/:provider?challenge=` leaves the challenge in the session and answers a
+  page that submits that POST by itself. A start that cannot work goes back to the app too (`provider_error`).
+  The provider always asks which account to use (`prompt=select_account`): the PC may be shared.
 - **The codes' table is no resource**: a row opens a session, so `Api::SubjectLoginCode` is not an
   `ApplicationRecord` and lives in `lib/`, out of CRUD, OpenAPI and RailsAdmin, and `raw/sql` cannot read it.
 - **Off by default**: without a valid return URL there is no route and no middleware.
@@ -37,6 +42,8 @@ the browser on a JSON page of the backend, where an app on another origin never 
 
 - **The Users' callback with a flag telling subjects apart**: rejected. The flag would travel through the
   browser, and a mistake turns a subject into a User; two paths fail closed.
+- **Letting OmniAuth start from a GET** (`allowed_request_methods`): rejected. It is global, so the Users'
+  sign-in would lose its login-CSRF protection too.
 - **Storing the provider's id on the subject**, as for Users: rejected for now. It needs columns on a host's
   table and a rule for an email that changes at its source; with a single tenant the email is enough.
 

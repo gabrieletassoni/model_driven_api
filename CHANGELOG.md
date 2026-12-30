@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+## [3.29.0] - 2026-12-30
+
+### Added
+- OAuth sign-in for non-User subjects, third and last step ([#47](https://github.com/gabrieletassoni/model_driven_api/issues/47),
+  ADR 0008, MDA-153..155): the start, `GET /api/v2/auth/subject/:provider?challenge=`, where an app on another
+  origin navigates with its PKCE challenge (S256). A page of the backend sends OmniAuth the POST with the CSRF
+  token it wants; a provider not configured, or a challenge missing or malformed, goes back to the app as
+  `provider_error`. Nothing changes without `SUBJECT_OAUTH_RETURN_URL`.
+
+### Changed
+- Needs thecore_auth_commons 3.21 (`prompt=select_account` for Entra ID too) and omniauth-rails_csrf_protection
+  2.x, which until now a host got from thecore_ui_commons: OmniAuth's start checks Rails' CSRF token in a host
+  without that gem too.
+
 ## [3.28.0] - 2026-12-30
 
 ### Added

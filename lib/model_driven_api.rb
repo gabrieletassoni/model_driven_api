@@ -4,6 +4,8 @@ require "non_crud_endpoints"
 # required here rather than trusted to come through thecore_backend_commons.
 require "thecore_auth_commons"
 require "thecore_backend_commons"
+# OmniAuth checks Rails' CSRF token at the start of a sign-in (Api::V2::Auth::SubjectOauthController).
+require "omniauth/rails_csrf_protection"
 # HttpAcceptLanguage::AutoLocale, included by Api::V2::ApplicationController (model_driven_api#14).
 require "http_accept_language"
 require "rack/cors"
