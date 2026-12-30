@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+## [3.28.0] - 2026-12-30
+
+### Added
+- OAuth sign-in for non-User subjects, second step ([#47](https://github.com/gabrieletassoni/model_driven_api/issues/47),
+  ADR 0008, MDA-147, MDA-150..152): an accepted subject goes back to the app with a one-time login code
+  (`?code=`, 60 seconds, bound to the challenge the browser started with), and the host's subject login
+  action exchanges it with `Api::SubjectLoginCode.redeem(code:, verifier:)`. New table `subject_login_codes`
+  (migration), closed to CRUD, OpenAPI and `raw/sql`. The start that leaves the challenge is the next step:
+  until then an accepted sign-in still ends in `provider_error`.
+
 ## [3.27.1] - 2026-12-30
 
 ### Security

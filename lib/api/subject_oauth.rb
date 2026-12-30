@@ -8,6 +8,9 @@ module Api
     # Entra ID's endpoints open to accounts of any tenant, the last one being `consumers` by its id.
     SHARED_ENTRA_TENANTS = %w[common organizations consumers 9188040d-6c67-4c5b-b112-36a304b66dad].freeze
 
+    # Where the start of the sign-in leaves the app's challenge in the browser's session.
+    CHALLENGE_KEY = 'subject_oauth_challenge'
+
     class << self
       # Where the subjects' OmniAuth stack answers, under RAILS_RELATIVE_URL_ROOT as the routes.
       def path_prefix

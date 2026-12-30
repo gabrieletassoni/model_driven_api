@@ -15,7 +15,7 @@
 #          thecore_backend_commons and the Solid gems, model_driven_api's used_tokens, Active Storage,
 #          Action Text); never a host app's tables.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_260000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -345,6 +345,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_260000) do
     t.index ["expires_at"], name: "index_solid_queue_semaphores_on_expires_at"
     t.index ["key", "value"], name: "index_solid_queue_semaphores_on_key_and_value"
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
+  end
+
+  create_table "subject_login_codes", force: :cascade do |t|
+    t.string "code_digest", null: false
+    t.bigint "subject_id", null: false
+    t.string "challenge", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "consumed_at"
+    t.datetime "created_at", null: false
+    t.index ["code_digest"], name: "index_subject_login_codes_on_code_digest", unique: true
+    t.index ["expires_at"], name: "index_subject_login_codes_on_expires_at"
   end
 
   create_table "targets", force: :cascade do |t|

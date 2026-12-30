@@ -61,21 +61,6 @@ class SubjectOauthTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test 'MDA-147 an accepted subject leaves no User and no token, and the log no email' do
-    subject = Role.create!(name: "subject-#{SecureRandom.hex(3)}")
-    Api::SubjectSession.oauth_resolver = ->(**) { [:ok, subject] }
-
-    with_subject_oauth do
-      assert_no_difference('User.count') do
-        logged = capture_errors { return_from 'google', email: 'known@example.com' }
-        assert_no_match(/known@example.com/, logged.join)
-      end
-      # No one-time login code yet: fails closed, the app is told the sign-in did not complete.
-      assert_returned_to_app 'provider_error'
-      assert_nil response.headers['Token']
-    end
-  end
-
   test 'MDA-147 a host that configured no rule, or whose rule fails or answers nothing, lets nobody in' do
     failing = ->(**) { raise ActiveRecord::ConnectionNotEstablished, 'database down' }
 

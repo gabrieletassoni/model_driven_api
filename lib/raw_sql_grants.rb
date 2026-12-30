@@ -22,9 +22,8 @@
 module RawSqlGrants
   ROLE = "thecore_raw"
 
-  EXCLUDED_TABLES = %w[
-    ldap_servers thecore_settings used_tokens push_subscribers action_mailbox_inbound_emails integration_logs
-  ].freeze
+  EXCLUDED_TABLES = %w[ldap_servers thecore_settings used_tokens push_subscribers subject_login_codes
+                       action_mailbox_inbound_emails integration_logs].freeze
 
   # Rails' filter_parameters patterns without email, which frontends read and which is not a secret.
   SECRET_COLUMN = /passw|secret|token|_key|crypt|salt|certificate|otp|ssn|cvv|cvc/i

@@ -23,8 +23,7 @@ module Api
           outcome, subject = Api::SubjectOauth.resolve(email: auth.info.email, provider: provider)
           return return_to_app(error: outcome) unless outcome == :ok
 
-          # The one-time login code the app exchanges for a session is not there yet: fail closed.
-          provider_error("subject #{subject.id} accepted, but no login code can be issued yet")
+          accept(subject)
         end
 
         # OmniAuth's failures (Api::SubjectOauth.failure_handler).
@@ -36,6 +35,15 @@ module Api
         end
 
         private
+
+        # The code opens a session only with the verifier of the challenge this browser started with:
+        # without one, no code. The challenge serves one sign-in only.
+        def accept(subject)
+          challenge = session.delete(Api::SubjectOauth::CHALLENGE_KEY)
+          return provider_error("subject #{subject.id} accepted, no challenge from its start") if challenge.blank?
+
+          return_to_app(code: Api::SubjectLoginCode.issue(subject: subject, challenge: challenge))
+        end
 
         # The app reads one code, the log the reason.
         def provider_error(reason)

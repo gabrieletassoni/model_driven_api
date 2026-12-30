@@ -42,6 +42,8 @@ lib/
     model_resolver.rb             # resolves @model from params; raises ModelResolver::NotFound
     custom_action_dispatcher.rb   # dispatches ?do= (also ?do=<name>-<token>) and /custom_action/ requests
     subject_session.rb            # sessions for non-User API subjects (ADR 0007)
+    subject_oauth.rb              # their OAuth sign-in (ADR 0008)
+    subject_login_code.rb         # its one-time login codes (ADR 0008)
     open_api/
       base.rb                     # shared type helpers: compute_type, create_properties_from_model
       v2.rb                       # generates v2 OpenAPI paths (extract from InfoController)
@@ -58,7 +60,7 @@ lib/
     model_driven_api_application_record.rb  # ransackable_* methods
     model_driven_api_user.rb             # User concern (json_attrs, used_tokens)
     model_driven_api_role.rb             # Role concern (json_attrs)
-db/migrate/                       # used_tokens table migrations
+db/migrate/                       # used_tokens and subject_login_codes tables, raw/sql grants
 docs/
   adr/
     0001-jsonapi-serializer.md    # JSON:API envelope choice
@@ -66,6 +68,7 @@ docs/
     0003-jsonapi-query-params.md  # filter/sort/page over Ransack predicates
     0004-v3-raw-sql-returns-plain-json.md  # plain JSON exception for SQL endpoint
     0007-sessions-for-non-user-subjects.md # subject sessions, subject actions
+    0008-oauth-sign-in-for-non-user-subjects.md # their OAuth sign-in, login codes
   prd-api-v3.md                   # full PRD for v3
 ```
 

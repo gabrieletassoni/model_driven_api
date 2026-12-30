@@ -38,6 +38,8 @@ require "api/model_resolver"
 require "api/custom_action_dispatcher"
 require "api/subject_session"
 require "api/subject_oauth"
+# On first use: an ActiveRecord class, which must not load ActiveRecord::Base while the app boots.
+Api.autoload :SubjectLoginCode, "api/subject_login_code"
 require "api/open_api/base"
 require "api/open_api/v2"
 require "api/open_api/v3"
