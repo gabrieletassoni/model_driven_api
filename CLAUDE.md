@@ -1,6 +1,6 @@
 # CLAUDE.md — model_driven_api
 
-This is a Rails engine gem (`model_driven_api`) that auto-generates a versioned REST API at `/api/v2/` (plain JSON, Ransack-powered) and `/api/v3/` (JSON:API-compliant) by introspecting ActiveRecord models at runtime. It lives as a git submodule inside a parent Thecore application.
+This is a Rails engine gem (`model_driven_api`) that auto-generates a versioned REST API at `/api/v2/` (plain JSON, Ransack-powered) and `/api/v3/` (JSON:API-compliant) by introspecting ActiveRecord models at runtime. It is developed in a Thecore Workspace, as `atoms/model_driven_api`, next to the apps that use it.
 
 Every request goes through `Api::V2::ApplicationController` (v3 inherits it): JWT auth, model resolution, CanCan authorization, CRUD. Public gem on GitHub, on the **ATOM CI line** (thecore ADRs 0011–0016): `.github/workflows/gempush.yml` is only a thin caller of `gabrieletassoni/thecore/.github/workflows/atom-ci.yml@atom-ci/v3`, which lints (rubocop on the shared base), runs the minitest suite in `test/dummy` on PostgreSQL with the SimpleCov floor in `.coverage-floor.yml`, runs brakeman and bundler-audit, builds the SBOM and the licence gate (blocking) on every push, PR and nightly; a push to `release/3` with a new version in `lib/model_driven_api/version.rb` publishes it to RubyGems only when every job is green, with the SBOM on the GitHub release. Behaviour inventory and the Optional integrations classification (ADR 0014): `docs/BEHAVIOUR_INVENTORY.md`.
 
