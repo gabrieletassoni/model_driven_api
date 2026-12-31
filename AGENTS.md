@@ -210,7 +210,7 @@ end
 | Variable | Default | Effect |
 |---|---|---|
 | `SESSION_TIMEOUT_IN_MINUTES` | `31` | JWT expiry window |
-| `SECRET_KEY_BASE` | (from Rails credentials) | JWT signing key |
+| `SECRET_KEY_BASE` | (Rails credentials win over it; with neither, Rails' own `secret_key_base`) | JWT signing key |
 | `ALLOW_MULTISESSIONS` | `"true"` | `"false"` enables token blacklisting via `used_tokens` |
 | `ENTRA_CLIENT_ID/SECRET/TENANT_ID` | — | Enables Microsoft OAuth routes |
 | `GOOGLE_CLIENT_ID/SECRET` | — | Enables Google OAuth routes |

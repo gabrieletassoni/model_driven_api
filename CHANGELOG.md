@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+## [3.29.1] - 2026-12-31
+
+### Fixed
+- A host with no `secret_key_base` in its credentials and no `SECRET_KEY_BASE` answered 500 to every login in
+  development and test ([#52](https://github.com/gabrieletassoni/model_driven_api/issues/52), MDA-014): tokens are
+  now signed with Rails' own `secret_key_base` there. Nothing changes where a key is set.
+
 ## [3.29.0] - 2026-12-30
 
 ### Added
