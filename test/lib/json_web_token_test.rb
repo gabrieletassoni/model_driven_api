@@ -31,4 +31,12 @@ class JsonWebTokenTest < ActiveSupport::TestCase
     ENV["SECRET_KEY_BASE_PREVIOUS_EXPIRES_AT"] = "tomorrow"
     assert_raises(JWT::VerificationError) { JsonWebToken.decode(token(PREVIOUS_KEY)) }
   end
+
+  test "MDA-014 signs with Rails' own secret_key_base when neither the credentials nor the environment have one" do
+    with_env("SECRET_KEY_BASE" => nil) do
+      token = JsonWebToken.encode(user_id: 7)
+      assert_equal 7, JWT.decode(token, Rails.application.secret_key_base, true, algorithm: "HS256").first["user_id"]
+      assert_equal 7, JsonWebToken.decode(token)[:user_id]
+    end
+  end
 end

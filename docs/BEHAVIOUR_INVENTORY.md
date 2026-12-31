@@ -157,8 +157,11 @@ in 3.25.0 ([#15](https://github.com/gabrieletassoni/model_driven_api/issues/15))
 expired.
 
 **MDA-014 Signing key and algorithm.** Tokens are HS256, signed with
-`Rails.application.credentials.secret_key_base`, else `ENV["SECRET_KEY_BASE"]`; only HS256 verifies
-(MDA-009).
+`Rails.application.credentials.secret_key_base`, else `ENV["SECRET_KEY_BASE"]`, else
+`Rails.application.secret_key_base` (in development and test, the local key Rails generates); only
+HS256 verifies (MDA-009). The last one since 3.29.1
+([#52](https://github.com/gabrieletassoni/model_driven_api/issues/52)): before it, a login with
+neither key set answered 500.
 
 **MDA-015 Key rotation window.** Given `SECRET_KEY_BASE_PREVIOUS` and
 `SECRET_KEY_BASE_PREVIOUS_EXPIRES_AT` an ISO 8601 time in the future, when a token signed with the

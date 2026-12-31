@@ -70,8 +70,11 @@ class JsonWebToken
                .where("is_valid = FALSE OR created_at < ?", session_minutes.minutes.ago).delete_all
     end
 
+    # Rails' own key last: in development and test it is the local one Rails generates, so a host with
+    # no key set still logs in (MDA-014).
     def signing_key
-      ::Rails.application.credentials.dig(:secret_key_base).presence || ENV["SECRET_KEY_BASE"]
+      ::Rails.application.credentials.dig(:secret_key_base).presence || ENV["SECRET_KEY_BASE"].presence ||
+        ::Rails.application.secret_key_base
     end
 
     # HS256 only, exp required (MDA-010, MDA-014). After a SECRET_KEY_BASE rotation, a token signed
