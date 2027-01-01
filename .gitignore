@@ -254,3 +254,6 @@ $RECYCLE.BIN/
 .rubocop-https*
 Gemfile.atom-ci
 Gemfile.atom-ci.lock
+
+# Dummy app runtime files: Rails writes its throwaway local_secret.txt there
+/test/dummy/tmp/
