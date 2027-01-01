@@ -70,6 +70,8 @@ docs/
     0004-v3-raw-sql-returns-plain-json.md  # plain JSON exception for SQL endpoint
     0007-sessions-for-non-user-subjects.md # subject sessions, subject actions
     0008-oauth-sign-in-for-non-user-subjects.md # their OAuth sign-in, login codes
+    0009-browser-sessions-in-an-httponly-cookie.md # Session mode: cookie or legacy (not implemented yet)
+    0010-registered-devices-sign-in-with-a-key.md # Registered devices: WebCrypto key and challenge (not implemented yet)
   prd-api-v3.md                   # full PRD for v3
 ```
 
