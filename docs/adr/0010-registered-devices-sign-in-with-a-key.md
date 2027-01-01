@@ -15,6 +15,8 @@ reaches the page. They become Registered devices instead, each approved and revo
   rate-limited. No admin password is ever typed on the terminal.
 - **Signing in**: the backend issues a challenge, valid 60 seconds, once, and for this backend only. The
   terminal signs it to open a session and again when the session expires. Requests are not signed one by one.
+- **What is signed**: the backend's origin, the device and the challenge together, so a signature made for
+  one backend is useless on another.
 - **Cookie mode only** (ADR 0009): in legacy mode the session would be readable by a script again.
 - **Identity**: a device has a name, its last use and a revocation, and acts as a technical User that is
   never an admin. Several devices may share one. Revocation applies from the next request and closes the

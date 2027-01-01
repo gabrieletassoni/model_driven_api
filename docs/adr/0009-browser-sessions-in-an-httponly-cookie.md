@@ -17,8 +17,11 @@ site (sibling subdomains, HTTPS), so the backend can set the cookie itself.
   cookie and no `Token` header. A request authenticated by the cookie never gets a `Token` header, with or
   without an `Origin`. Clients that are not browsers send no `Origin` and keep `Token` and
   `Authorization: Bearer`.
-- **CSRF**: a write authenticated by the cookie needs an `Origin` listed in `CORS_ORIGINS` and a custom
-  header. `SameSite` alone is not enough: every sibling subdomain is the same site.
+- **CSRF**: a write authenticated by the cookie needs an `Origin` listed in `CORS_ORIGINS` and the header
+  `X-Thecore-CSRF: 1`; a Custom Action needs the header with any method, since a GET may write too.
+  `SameSite` alone is not enough: every sibling subdomain is the same site.
+- **The Users' OAuth callback** sets the cookie and sends the browser back to the frontend it started from,
+  only if that origin is in `CORS_ORIGINS`. Never a token in the URL.
 - **`CORS_ORIGINS` is mandatory in cookie mode**, with exact origins: missing or containing `*`, the
   backend refuses to boot. CORS answers allow credentials only in this mode.
 - **Action Cable** authenticates by the same cookie and accepts only those origins and the backend's own,
