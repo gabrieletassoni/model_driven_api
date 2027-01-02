@@ -83,6 +83,13 @@ and its window come from thecore_devcontainer's `installation-secrets.sh`.
 | MDA-022 | other | confirmed | `test/requests/api/authentication_jwt_test.rb` |
 | MDA-023 | security | confirmed | `test/requests/api/oauth_routes_test.rb` |
 | MDA-139 | host contract | confirmed | `test/requests/api/authentication_jwt_test.rb` |
+| MDA-156 | security | confirmed | `test/requests/api/cookie_session_test.rb` |
+| MDA-157 | security | confirmed | `test/requests/api/cookie_session_test.rb` |
+| MDA-158 | security | confirmed | `test/requests/api/cookie_session_token_test.rb` |
+| MDA-159 | security | confirmed | `test/requests/api/cookie_session_csrf_test.rb` |
+| MDA-160 | security | confirmed | `test/requests/api/cookie_session_csrf_test.rb` |
+| MDA-163 | host contract | confirmed | `test/requests/api/cookie_session_token_test.rb` |
+| MDA-164 | host contract | confirmed | `test/requests/api/cookie_session_token_test.rb` |
 
 **MDA-001 Login.** Given a user `user1@example.com` with password `password123`, when
 `POST /api/v2/authenticate` with `auth[email]` and `auth[password]`, then 200, a `Token` header with
@@ -127,7 +134,7 @@ expiring `SESSION_TIMEOUT_IN_MINUTES` from now, and `params[:current_user_id]` i
 **MDA-008 Only `Bearer` carries a user's JWT.** Given a valid JWT, when it is sent as
 `Authorization: Bearer <jwt>`, then it authenticates (200); as `Token <jwt>`, a bare `<jwt>`,
 `bearer <jwt>`, with two spaces or a trailing word, then 401 `{"error":"Token Invalid or Expired
-token"}` and no `Token` header. A token in a query parameter is never read as a JWT. Machine tokens
+token"}` and no `Token` header. A token in a query parameter is never read as a JWT; in cookie mode the session cookie is (MDA-157). Machine tokens
 read by an `Authorize<Header>` command (MDA-019, thecore-example-overrides' `AuthorizeMachine2Machine`)
 are not affected. Fixed in 3.25.0 ([#16](https://github.com/gabrieletassoni/model_driven_api/issues/16), maintainer decision 2026-12-13 after the frontend
 survey): before it, the last space-separated word of the header was the token, whatever came before.
@@ -215,6 +222,39 @@ succeeds, then it issues one token, stored valid, that works on the next request
 redirects to `/auth/:provider` (OmniAuth).
 
 **MDA-023 No token exchange.** `POST /api/v2|v3/auth/jwt` → 404 (removed in 3.15.0, private ticket 5860).
+
+**MDA-156 Cookie mode: login.** Given `THECORE_SESSION_MODE=cookie` and `CORS_ORIGINS` listing
+`https://app.example.com`, when `POST /api/v2|v3/authenticate` with that `Origin`, then 200, MDA-001's body,
+no `Token` header, and the JWT in `Set-Cookie: __Host-thecore_session=...; path=/; secure; httponly;
+samesite=strict` (no domain, no expiry). Without an `Origin`: the `Token` header and no cookie. With an
+`Origin` not listed (`null` included): 403 `{"error":"Origin not allowed"}` before the credentials are
+checked. Wrong credentials: MDA-003, no cookie.
+
+**MDA-157 Cookie mode: the cookie is the session.** Given that cookie, when a request carries it, with or
+without an `Origin`, then it authenticates as MDA-007 and the answer (a 404 too) sets the cookie with a new
+JWT and no `Token` header. An expired, forged, empty or missing one, or that of a user locked or deleted
+since, answers 401 and sets nothing. In single session (MDA-016, MDA-017) the cookie just used is retired,
+and a new login retires the earlier ones.
+
+**MDA-158 Cookie mode: Authorization wins.** Given both `Authorization` and the cookie, then only the first
+is read: refused, the answer is 401. A browser (an `Origin`) authenticated by a Bearer token or by an
+`Authorize<Header>` command (MDA-019) is served with neither a `Token` header nor a cookie, and its token is
+not renewed, so in single session it stays valid. Without an `Origin`: `Token`, as MDA-007.
+
+**MDA-159 Cookie mode: writes.** Given a request authenticated by the cookie with a method other than GET and
+HEAD, then it needs an `Origin` in `CORS_ORIGINS` and `X-Thecore-CSRF: 1`; otherwise (no or unlisted origin, a
+sibling subdomain's included; no or another header value) 403, nothing runs, and the session is neither renewed
+nor retired. Reads, and writes with `Authorization`, need neither.
+
+**MDA-160 Cookie mode: Custom Actions.** Given a Custom Action authenticated by the cookie, by path or `?do=`,
+then with any method it needs `X-Thecore-CSRF: 1` (and a write its `Origin`, MDA-159), else 403 and it does not
+run. A `Token` its endpoint sets in `params[:response_headers]` does not reach a browser's User session.
+
+**MDA-163 Legacy mode.** Given `THECORE_SESSION_MODE` unset, blank or `legacy`, then the cookie is ignored (401
+`Missing token`) and a browser's login answers the `Token` header, whatever its `Origin`, and no cookie.
+
+**MDA-164 Cookie mode in OpenAPI.** The description of `GET /api/v2|v3/info/openapi` names the installation's
+Session mode, `THECORE_SESSION_MODE`, `X-Thecore-CSRF: 1` and `CORS_ORIGINS`.
 
 
 ## WebSocket JWT decoder registration
@@ -1218,6 +1258,8 @@ only). Callers: every host boots it; no host calls `enforce_utc!` or sets a non-
 | MDA-136 | host contract | confirmed | `test/lib/self_contained_require_test.rb` |
 | MDA-137 | host contract | confirmed | `test/initializers/boot_and_host_config_test.rb` |
 | MDA-143 | security | confirmed | `test/initializers/concerns_reload_test.rb` |
+| MDA-161 | security | confirmed | `test/initializers/session_mode_boot_test.rb` |
+| MDA-162 | security | confirmed | `test/initializers/session_mode_boot_test.rb` |
 
 **MDA-130 UTC only.** Given `config.time_zone` other than `UTC`/`Etc/UTC`, or
 `config.active_record.default_timezone` other than unset/`:utc`, then boot fails with `ArgumentError`
@@ -1272,6 +1314,14 @@ request (Active Support CurrentAttributes).
 boot (`to_prepare`, after every gem's default modules). Fixed in 3.26.2
 ([#42](https://github.com/gabrieletassoni/model_driven_api/issues/42)): before it, until the server
 restarted, they had only the default `json_attrs`, so `PushSubscriber` answered `p256dh` and `auth`.
+
+**MDA-161 The Session mode at boot.** Given `THECORE_SESSION_MODE` other than unset, blank, `legacy` or
+`cookie` (`Cookie`), or `cookie` with `CORS_ORIGINS` missing, blank or with a `*` anywhere
+(`https://*.example.com`), then boot fails with `ArgumentError` naming the variable. Legacy mode boots with any
+`CORS_ORIGINS`.
+
+**MDA-162 CORS in cookie mode.** As MDA-134, and for the listed origins `Access-Control-Allow-Credentials:
+true` and the request header `X-Thecore-CSRF`; others get no CORS headers. In legacy mode neither is allowed.
 
 
 ## Optional integrations

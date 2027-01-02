@@ -290,9 +290,42 @@ class Api::V2::ApplicationController < ActionController::API
       return unauthenticated!(OpenStruct.new({message: @auth_errors}))
     end
 
+    return if refused_forged_request?(jwt)
+
     params[:current_user_id] = @current_user.id
-    # Sliding renewal (MDA-007): every authenticated answer carries a new token and the clock resets.
-    response.set_header("Token", JsonWebToken.renew(@current_user.id, jwt&.token))
+    renew_session(jwt)
+  end
+
+  # Sliding renewal (MDA-007): every authenticated answer carries a new token and the clock resets. In
+  # cookie mode (MDA-157, MDA-158) a session held in the cookie is renewed there, and a browser that
+  # authenticated another way gets nothing: no new token is issued either, since in single session it
+  # would retire the one the client still holds.
+  def renew_session(jwt)
+    @session_in_cookie = jwt&.from_cookie?
+    if @session_in_cookie
+      Api::BrowserSession.store(response, JsonWebToken.renew(@current_user.id, jwt.token))
+    elsif !token_withheld?
+      response.set_header("Token", JsonWebToken.renew(@current_user.id, jwt&.token))
+    end
+  end
+
+  # Whether the answer to this User must not carry a token: cookie mode, and the client is a browser.
+  def token_withheld?
+    @current_user.present? && (@session_in_cookie || Api::BrowserSession.browser?(request))
+  end
+
+  # Cookie mode's CSRF check (MDA-159, MDA-160): 403 before anything runs, the session not renewed.
+  # Returns true when it answered.
+  def refused_forged_request?(jwt)
+    return false unless jwt&.from_cookie?
+
+    custom_action = !Api::CustomActionDispatcher.name(params, request).nil?
+    reason = Api::BrowserSession.forgery(request, custom_action: custom_action)
+    return false unless reason
+
+    @current_user = nil
+    api_error(status: 403, errors: reason)
+    true
   end
 
   # The Authorize<Header> commands named in security.allowed_authorization_headers (MDA-019): each

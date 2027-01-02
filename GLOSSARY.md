@@ -42,6 +42,18 @@ _Avoid_: login endpoint
 The one-time code, valid 60 seconds, an API subject's accepted OAuth sign-in goes back to the app with (`Api::SubjectLoginCode`, ADR 0008); a Subject login action exchanges it, with the verifier of the challenge the app started with, for the session token.
 _Avoid_: authorization code (the provider's), OTP, token
 
+**Session mode**:
+How browsers hold a User's session on one installation: *cookie* (the backend sets an `HttpOnly` cookie that scripts cannot read) or *legacy* (the frontend stores the token itself). An installation has exactly one. Clients that are not browsers hold a token in either mode.
+_Avoid_: storage mode, token mode
+
+**Registered device**:
+A terminal an admin has registered to sign in by itself, with no one typing credentials. It proves who it is with a key that never leaves it, acts as a technical, non-admin User, and is revoked on its own. Not a machine token, which belongs to server integrations.
+_Avoid_: autologin, kiosk user, trusted device
+
+**Device registration code**:
+The one-time, short-lived code an admin creates for a Registered device and that is entered on the terminal to register its key.
+_Avoid_: Login code (a subject's OAuth sign-in), pairing token, OTP
+
 ### API versioning
 
 **API v2**:

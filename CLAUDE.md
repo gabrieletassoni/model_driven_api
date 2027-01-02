@@ -12,7 +12,7 @@ app/controllers/api/v3/  JSON:API layer on v2: application, authentication, info
 app/models/endpoints/    push_subscriber.rb (custom endpoints)
 lib/model_driven_api.rb  gem entrypoint (explicit requires: pagy, jsonapi/serializer)
 lib/model_driven_api/    engine.rb, version.rb, current.rb (per-request state)
-lib/api/                 model_resolver, custom_action_dispatcher, subject_session, subject_oauth, subject_login_code, resource_attribute_set, hidden_secrets, v2/request_json_attrs,
+lib/api/                 model_resolver, custom_action_dispatcher, browser_session, subject_session, subject_oauth, subject_login_code, resource_attribute_set, hidden_secrets, v2/request_json_attrs,
                          open_api/{base,v2,v3}, v3/serializer_factory
 lib/                     json_web_token.rb, safe_sql_executor.rb, non_crud_endpoints.rb, concerns/
 config/initializers/     default_json_attrs_registration.rb, request_json_attrs.rb
@@ -67,7 +67,8 @@ Tests run on PostgreSQL only, never SQLite, minitest only (no RSpec since 3.24.0
 - `SerializerFactory` uses `send`, not `public_send`, for `methods:`, and caches serializers per class until restart.
 - OpenAPI paths live in `Api::OpenApi::V2/V3`, not in the info controllers.
 - `extract_model` never instantiates the class named by the request path.
-- A user's JWT is read only from `Authorization: Bearer <jwt>` (3.25.0); machine tokens only through the `Authorize<Header>` commands.
+- A user's JWT is read only from `Authorization: Bearer <jwt>` (3.25.0) or, in cookie mode and without that header, from the session cookie; machine tokens only through the `Authorize<Header>` commands.
+- Cookie mode (`THECORE_SESSION_MODE=cookie`, `Api::BrowserSession`, ADR 0009): no answer to a request with an `Origin`, or authenticated by the cookie, carries a User's `Token` (the OAuth callback still does, #59); only a login and the cookie itself set the cookie, never `Authorization` or a machine token; a cookie-authenticated write or custom action passes `Api::BrowserSession.forgery` before anything runs or is renewed. Legacy mode, the default, never changes.
 - Public custom actions (`public_action`) skip JWT and CanCan; `params[:current_user_id]` is nil there (a client's value is dropped). Other custom actions get CanCan's `authorize! :<action>` only when `security.authorize_custom_actions` is on (default off, 3.25.0); an action is a method the endpoint class or its modules define, never an inherited `Object`/`NonCrudEndpoints` one.
 - Subject sessions (ADR 0007, `docs/agents/custom-actions.md`): a non-User subject's token (`Api::SubjectSession`) is signed with its own derived key and must never authenticate as a User, nor a User's JWT as a subject; subject actions take the subject id only from the token (client value dropped); endpoints may set only the `Token` response header.
 - Subjects' OAuth sign-in (ADR 0008): identity only from `omniauth.auth`, no `users` row, never a token in a URL, the return URL only from `SUBJECT_OAUTH_RETURN_URL`, Entra ID never on a shared tenant; `Api::SubjectLoginCode` never an `ApplicationRecord` nor in `app/models` (a row opens a session).

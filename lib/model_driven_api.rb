@@ -38,6 +38,7 @@ require "api/resource_attribute_set"
 require "api/v2/request_json_attrs"
 require "api/model_resolver"
 require "api/custom_action_dispatcher"
+require "api/browser_session"
 require "api/subject_session"
 require "api/subject_oauth"
 # On first use: an ActiveRecord class, which must not load ActiveRecord::Base while the app boots.
@@ -71,10 +72,15 @@ module ModelDrivenApi
     (paths + ACTIVE_STORAGE_CORS_ROUTES.map { |route| "#{prefix}/#{route}/*" }).uniq
   end
 
-  # Whether a cross-origin request from +origin+ is allowed: CORS_ORIGINS (comma-separated exact
-  # origins), unset, blank or containing `*` meaning any origin.
+  # The entries of CORS_ORIGINS (comma-separated exact origins).
+  def self.cors_origins
+    ENV["CORS_ORIGINS"].to_s.split(",").map(&:strip).reject(&:empty?)
+  end
+
+  # Whether a cross-origin request from +origin+ is allowed: CORS_ORIGINS unset, blank or containing
+  # `*` means any origin.
   def self.cors_origin_allowed?(origin)
-    allowed = ENV["CORS_ORIGINS"].to_s.split(",").map(&:strip).reject(&:empty?)
+    allowed = cors_origins
     allowed.empty? || allowed.include?("*") || allowed.include?(origin.to_s)
   end
 

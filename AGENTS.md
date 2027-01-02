@@ -42,6 +42,7 @@ lib/
     resource_attribute_set.rb     # Struct: resolves json_attrs[:only/:except/:methods/:include] once
     model_resolver.rb             # resolves @model from params; raises ModelResolver::NotFound
     custom_action_dispatcher.rb   # dispatches ?do= (also ?do=<name>-<token>) and /custom_action/ requests
+    browser_session.rb            # Session mode, the session cookie and its CSRF check (ADR 0009)
     subject_session.rb            # sessions for non-User API subjects (ADR 0007)
     subject_oauth.rb              # their OAuth sign-in (ADR 0008)
     subject_login_code.rb         # its one-time login codes (ADR 0008)
@@ -70,6 +71,8 @@ docs/
     0004-v3-raw-sql-returns-plain-json.md  # plain JSON exception for SQL endpoint
     0007-sessions-for-non-user-subjects.md # subject sessions, subject actions
     0008-oauth-sign-in-for-non-user-subjects.md # their OAuth sign-in, login codes
+    0009-browser-sessions-in-an-httponly-cookie.md # Session mode: cookie or legacy
+    0010-registered-devices-sign-in-with-a-key.md # Registered devices: WebCrypto key and challenge (not implemented yet)
   prd-api-v3.md                   # full PRD for v3
 ```
 
@@ -85,7 +88,8 @@ Request
        └─ check_for_custom_action  delegates to Api::CustomActionDispatcher.call
        └─ Ransack query (index)
        └─ render json: …, status: …
-  └─ response.set_header("Token", fresh_jwt)   sliding expiration
+  └─ response.set_header("Token", fresh_jwt)   sliding expiration (cookie mode: CSRF check in
+                                authenticate_request, then the session cookie instead, ADR 0009)
 ```
 
 ## How the v3 request pipeline works
@@ -132,7 +136,7 @@ Request
 - **`json_attrs` deep-merge, not replace** — always use `ModelDrivenApi.smart_merge(existing, additions)` when composing `json_attrs` across concerns; plain `merge` or `=` will silently drop fields from other concerns.
 - **`Api::ResourceAttributeSet.for(model)` is the single source of truth** for resolving `only:`/`except:`/`methods:`/`include:`. Do not inline this resolution in new code — use the struct.
 - **`Api::ModelResolver.resolve` returns `nil` for model-less controllers** — it raises `NotFound` only when a class is resolved but is not an AR model. Info/utility controllers (`heartbeat`, `ntp`, `translations`) call `extract_model` and get `@model = nil`; they do not 404.
-- **`Api::CustomActionDispatcher.name`** — the action of `?do=<name>-<token>` is `<name>` (the machine token after the dash is read by thecore-example-overrides' `AuthorizeMachine2Machine`, not here). A user's JWT is read only from `Authorization: Bearer`.
+- **`Api::CustomActionDispatcher.name`** — the action of `?do=<name>-<token>` is `<name>` (the machine token after the dash is read by thecore-example-overrides' `AuthorizeMachine2Machine`, not here). A user's JWT is read only from `Authorization: Bearer` or, in cookie mode and without that header, from the session cookie.
 - **`Api::OpenApi::V2/V3` own all OpenAPI path logic** — do not add path-generation code back into the info controllers; extend the generator classes instead.
 - **`pagy` must be explicitly `require`d in `lib/model_driven_api.rb`** — `Api::V3::ApplicationController` calls `include Pagy::Backend` at class-body evaluation time, before Bundler's auto-require runs. Without `require "pagy"` in the entrypoint, any rake task or boot that loads the app raises `NameError: uninitialized constant Pagy`. The declared gemspec dependency (`pagy ~> 9.0`) alone is not sufficient.
 - **`SerializerFactory` caches by class name** — once `Api::V3::RoleSerializer` (or any `<Model>Serializer`) is set in the `Api::V3` namespace it is never regenerated. Changes to `json_attrs` at runtime are not reflected until the process restarts.
@@ -212,11 +216,12 @@ end
 | `SESSION_TIMEOUT_IN_MINUTES` | `31` | JWT expiry window |
 | `SECRET_KEY_BASE` | (Rails credentials win over it; with neither, Rails' own `secret_key_base`) | JWT signing key |
 | `ALLOW_MULTISESSIONS` | `"true"` | `"false"` enables token blacklisting via `used_tokens` |
+| `THECORE_SESSION_MODE` | `legacy` | `cookie`: browsers hold the session in an `HttpOnly` cookie; needs exact `CORS_ORIGINS` (ADR 0009). Any other value stops the boot |
 | `ENTRA_CLIENT_ID/SECRET/TENANT_ID` | — | Enables Microsoft OAuth routes |
 | `GOOGLE_CLIENT_ID/SECRET` | — | Enables Google OAuth routes |
 | `SUBJECT_OAUTH_RETURN_URL` | unset (off) | OAuth sign-in of non-User subjects: the app the browser goes back to (ADR 0008) |
 | `RAILS_RELATIVE_URL_ROOT` | `/` | Scope prefix for all routes |
-| `CORS_ORIGINS` | unset (any origin) | Comma-separated origins allowed cross-origin on `/api/*`, `/cable`, `/rails/active_storage/*` (3.25.0) and the Active Storage routes under `config.active_storage.routes_prefix` (`/blobs/*`, `/disk/*`, `/representations/*` with prefix `/`, 3.25.2) |
+| `CORS_ORIGINS` | unset (any origin) | Mandatory in cookie mode, without `*`. Comma-separated origins allowed cross-origin on `/api/*`, `/cable`, `/rails/active_storage/*` (3.25.0) and the Active Storage routes under `config.active_storage.routes_prefix` (`/blobs/*`, `/disk/*`, `/representations/*` with prefix `/`, 3.25.2) |
 | `MODEL_DRIVEN_API_MAX_PAGE_SIZE` | `1000` | Largest v3 `page[size]` (3.25.0) |
 | `RAW_SQL_ALLOW_REDUCED` | unset | `true`: raw/sql runs under reduced protection instead of answering `protection_reduced` (3.25.0) |
 
