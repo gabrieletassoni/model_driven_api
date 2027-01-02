@@ -7,7 +7,7 @@
 - Only the route, or `?do=`, names a Custom Action, and only the route the model (MDA-165..167): parameters of the
   same names are ignored. A subject action runs only by its `/custom_action/` route.
 - The guard on a User's own record (`admin`, `locked`, roles, secrets, deletion) follows the record, not the
-  spelling of the path, and covers the multi actions (MDA-168).
+  spelling of the path or of the attributes, and covers the multi actions (MDA-168).
 
 ### Added
 - Cookie mode, first step ([#57](https://github.com/gabrieletassoni/model_driven_api/issues/57), ADR 0009,

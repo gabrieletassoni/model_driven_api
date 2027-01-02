@@ -523,8 +523,10 @@ actions read `a`/`json_attrs` (400 if not a hash, MDA-107).
 
 **MDA-168 The self-guard follows the record.** Given the caller's own User record, when it is updated or deleted
 through any path that reaches it (`users/1`, `user/1`, `users/01`, v2 `users/0/multi?ids=1`), then the rule of
-MDA-044 and MDA-045 applies: 403, and in a multi action no record changes. Other Users' records, and a
-`/custom_action/` route, stay with the abilities and the action.
+MDA-044 and MDA-045 applies: 403, and in a multi action no record changes. So it does for other spellings of the
+attributes (`admin(1i)`, `attributes: {admin: true}`, `role_user_ids`), and v3 `attributes` that are no object are
+no attributes. Other Users' records, roles reached from the other side (`PUT /roles/1` with `user_ids`,
+`POST /role_users`) and a `/custom_action/` route stay with the abilities and the action.
 
 **MDA-055 v3 users: the self-guard.** The rule of MDA-044 and MDA-045 (`ApiUserSelfGuard`, shared with
 v2) on `data.attributes`: own `admin`/`locked`/roles → 403 `{"error":"You cannot demote

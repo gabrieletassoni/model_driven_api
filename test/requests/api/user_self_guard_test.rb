@@ -54,4 +54,25 @@ class UserSelfGuardTest < ActionDispatch::IntegrationTest
     patch "/api/v2/users/#{@user.id}", params: body('v2', email: 'new@example.com'), headers: @headers
     assert_response :ok
   end
+
+  test 'MDA-168 nor with another spelling of the attributes' do
+    foreign = RoleUser.create!(user: create_user, role: create_role)
+    hash = @user.encrypted_password
+    [{ 'admin(1i)' => '1' }, { 'locked(1i)' => '1' }, { attributes: { admin: true } },
+     { attributes: { encrypted_password: 'x' } }, { role_user_ids: [foreign.id] }].each do |attributes|
+      %w[v2/users v3/users].each do |path|
+        patch "/api/#{path}/#{@user.id}", params: body(path[0, 2], attributes), headers: @headers
+        assert_response :forbidden, "#{path} #{attributes}"
+      end
+      patch "/api/v2/users/0/multi?ids=#{@user.id}", params: body('v2', attributes), headers: @headers
+      assert_response :forbidden, "multi #{attributes}"
+    end
+    [[['admin', true]], [['encrypted_password', 'x']], 'admin'].each do |attributes|
+      patch "/api/v3/users/#{@user.id}", params: body('v3', attributes), headers: @headers
+    end
+
+    @user.reload
+    assert_equal [false, false, hash], [@user.admin, @user.locked, @user.encrypted_password]
+    assert_empty @user.roles
+  end
 end

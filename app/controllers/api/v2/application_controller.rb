@@ -205,6 +205,7 @@ class Api::V2::ApplicationController < ActionController::API
     attributes = {} unless attributes.is_a?(Hash)
     (attributes.keys.map(&:to_s) - record.attribute_names).each { |key| authorize! :update, record, key.to_sym }
     record.assign_attributes(attributes)
+    guard_own_privileges!(record)
     authorize! :update, record
     record.changed.each { |attribute| authorize! :update, record, attribute.to_sym }
   end

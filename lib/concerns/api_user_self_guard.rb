@@ -9,7 +9,11 @@
 module ApiUserSelfGuard
   extend ActiveSupport::Concern
 
-  PRIVILEGE_KEYS = %w[admin locked role_ids roles].freeze
+  # Columns a user never changes on their own record, checked on the record before it is saved too.
+  PRIVILEGE_COLUMNS = %w[admin locked].freeze
+  # The association writers save at once, so only their name can stop them; `attributes` would carry any
+  # other key inside it.
+  PRIVILEGE_KEYS = (PRIVILEGE_COLUMNS + %w[role_ids roles role_user_ids role_users attributes]).freeze
 
   included do
     before_action :guard_self_update, only: %i[update patch update_multi], if: :own_record?
@@ -31,14 +35,22 @@ module ApiUserSelfGuard
   def guard_self_update
     attrs = self_update_attributes
     return unless attrs.is_a?(Hash)
-    if attrs.keys.intersect?(PRIVILEGE_KEYS)
-      return unauthorized!(CanCan::AccessDenied.new('You cannot demote yourself'))
-    end
 
-    secret = (attrs.keys & Api::HiddenSecrets.for(User)).first
+    # Rails reads `admin(1i)` as a part of admin.
+    keys = attrs.keys.map { |key| key.to_s[/\A[^(]*/] }
+    return unauthorized!(CanCan::AccessDenied.new('You cannot demote yourself')) if keys.intersect?(PRIVILEGE_KEYS)
+
+    secret = (keys & Api::HiddenSecrets.for(User)).first
     return unless secret
 
     unauthorized!(CanCan::AccessDenied.new("You cannot change #{secret}: use password and password_confirmation"))
+  end
+
+  # The last word, whatever the request called them: assign_authorized! asks it before the save.
+  def guard_own_privileges!(record)
+    return unless record.is_a?(User) && record == current_user && record.changed.intersect?(PRIVILEGE_COLUMNS)
+
+    raise CanCan::AccessDenied, 'You cannot demote yourself'
   end
 
   def guard_self_destroy
