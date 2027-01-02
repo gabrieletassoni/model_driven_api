@@ -74,6 +74,22 @@ class CustomActionNameTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test 'MDA-166 the query never says which model a path is about' do
+    unstub = stub_endpoint(:Modelless, Class.new(NonCrudEndpoints) { define_method(:user_only) { |_| [{}, 200] } })
+    Endpoints::Modelless.public_action :user_only
+    %w[v2 v3].each do |version|
+      get "/api/#{version}/modelless/custom_action/user_only?path=roles"
+      assert_includes [401, 404], response.status
+      get "/api/#{version}/roles?do=whoami&ctrl=nope", headers: auth_headers_for(create_user)
+      assert_response :unauthorized
+      get "/api/#{version}/roles?ctrl=push_subscribers&path=users&always_ok=1", headers: auth_headers_for(create_user)
+      assert_includes response.body, @subject_role.name
+    end
+  ensure
+    Endpoints::Modelless.forget_subject_action :user_only
+    unstub.call
+  end
+
   test 'MDA-167 what a client sends as response_headers is dropped with do= too' do
     get '/api/v2/roles?do=user_only&response_headers[Token]=forged', headers: auth_headers_for(create_user)
 

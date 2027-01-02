@@ -4,8 +4,9 @@
 # request, so refusals carry it too; a subject action runs only with a valid subject token, which
 # every answer renews in the Token header.
 #
-# Relies on the including controller's custom_action?, endpoint_model_name and token_withheld?;
-# the controller's authenticate_request calls authenticate_subject and authenticated_subject_on_info_action?.
+# Relies on the including controller's custom_action?, endpoint_model_name, requested_model
+# and token_withheld?; the controller's authenticate_request calls authenticate_subject and
+# authenticated_subject_on_info_action?.
 module ApiSubjectSessionRequests
   extend ActiveSupport::Concern
 
@@ -98,11 +99,7 @@ module ApiSubjectSessionRequests
   def subject_refused_path_exists?
     return true if controller_name == "info"
 
-    model = begin
-      Api::ModelResolver.resolve(params, controller_path, controller_name)
-    rescue Api::ModelResolver::NotFound
-      nil
-    end
+    model = requested_model
     action = Api::CustomActionDispatcher.name(params, request)
     return Api::CustomActionDispatcher.action?(model, action.to_s) if action
 

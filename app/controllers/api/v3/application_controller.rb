@@ -81,6 +81,10 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     custom_action?
   end
 
+  def self_update_attributes
+    params.dig("data", "attributes")
+  end
+
   # v2's read check, with a JSON:API envelope.
   def render_existing(existing)
     authorize! :show, existing

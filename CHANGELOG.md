@@ -1,18 +1,20 @@
 ## [Unreleased]
 
+## [3.30.0] - 2027-01-02
+
 ### Security
-- Only the route, or `?do=`, names a Custom Action (MDA-165..167). Until now `action_name` and `ctrl` sent as
-  plain parameters were trusted on any path: naming a public action skipped authentication, naming any action
-  skipped the permission check of `show` and `destroy`, and `?do=` on a public action's path ran another action
-  of that endpoint without credentials. With `?do=` a User could also run a subject action under a subject id of
-  their choosing: it now needs the subject's token. **Update every installation.**
+- **Update every installation** (GHSA-hg2h-48q7-cwvp, critical: authentication and authorization bypass).
+- Only the route, or `?do=`, names a Custom Action, and only the route the model (MDA-165..167): parameters of the
+  same names are ignored. A subject action runs only by its `/custom_action/` route.
+- The guard on a User's own record (`admin`, `locked`, roles, secrets, deletion) follows the record, not the
+  spelling of the path, and covers the multi actions (MDA-168).
 
 ### Added
 - Cookie mode, first step ([#57](https://github.com/gabrieletassoni/model_driven_api/issues/57), ADR 0009,
   MDA-156..164): with `THECORE_SESSION_MODE=cookie` a browser signs in with email and password and works
   through an `HttpOnly` cookie (`__Host-thecore_session`) that every authenticated answer renews; neither the
-  login nor an authenticated answer gives a browser the `Token` header. Writes with the cookie need an `Origin` listed in `CORS_ORIGINS`
-  and the header `X-Thecore-CSRF: 1`, Custom Actions the header with any method: 403 otherwise. CORS allows
+  login nor an authenticated answer gives a browser the `Token` header. Writes with the cookie need an
+  `Origin` listed in `CORS_ORIGINS` and the header `X-Thecore-CSRF: 1`, Custom Actions the header with any method: 403 otherwise. CORS allows
   credentials and that header in this mode only. The boot fails on an unknown mode, and in cookie mode when
   `CORS_ORIGINS` is missing, blank or contains `*`. Nothing changes with the variable unset or `legacy`, nor
   for clients that are not browsers. Logout, the Users' OAuth sign-in and subject sessions in cookie mode

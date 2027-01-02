@@ -23,6 +23,8 @@ class Api::V2::ApplicationController < ActionController::API
   # their side effects.
   before_action :reject_non_hash_json_attrs, if: :reads_json_attrs?
   before_action :find_record, only: [:show, :destroy, :update, :patch]
+  # After find_record: it compares the loaded record.
+  include ::ApiUserSelfGuard
 
   # GET :controller/
   def index
@@ -256,15 +258,22 @@ class Api::V2::ApplicationController < ActionController::API
     authorize! action.to_sym, @record || @model
   end
 
-  # The model name of the custom action's endpoint (Endpoints::<name>), once per request. Loads
-  # the endpoint class first, so its public/subject action declarations are registered before the
-  # before_action chain checks them, even on the first request. safe_constantize answers nil only
+  # The model name of the custom action's endpoint (Endpoints::<name>), once per request: the resolved
+  # model's, the one the dispatcher runs, so the registries are never asked about another endpoint.
+  # Loads the endpoint class first, so its public/subject action declarations are registered before
+  # the before_action chain checks them, even on the first request. safe_constantize answers nil only
   # when Endpoints::<name> does not exist; an error inside the endpoint file still raises. It never
   # falls back to a top-level constant (Endpoints::String is nil), so only an existing Endpoints::*
   # class can be loaded from the path segment.
   def endpoint_model_name
-    @endpoint_model_name ||= (params[:ctrl].presence || params[:path].to_s.split("/").first || controller_name)
-                             .to_s.classify.tap { |name| "Endpoints::#{name}".safe_constantize }
+    @endpoint_model_name ||= requested_model.to_s.tap { |name| "Endpoints::#{name}".safe_constantize }
+  end
+
+  # The model the path names, nil when it names none.
+  def requested_model
+    Api::ModelResolver.for_request(request, controller_path, controller_name)
+  rescue Api::ModelResolver::NotFound
+    nil
   end
 
   def class_exists?(class_name)
@@ -436,10 +445,10 @@ class Api::V2::ApplicationController < ActionController::API
   end
 
   def extract_model
-    @model = Api::ModelResolver.resolve(params, controller_path, controller_name)
+    @model = Api::ModelResolver.for_request(request, controller_path, controller_name)
     # A catchall or custom-action path that names no class: nothing can serve it (the CRUD and
     # the dispatcher need a class). Info endpoints resolve no model on purpose and carry neither param.
-    return not_found! if @model.nil? && (params[:path].present? || params[:ctrl].present?)
+    return not_found! if @model.nil? && request.path_parameters.values_at(:path, :ctrl).any?(&:present?)
     @body = begin
       params[@model.model_name.singular].presence || params[@model.model_name.route_key]
     rescue
@@ -456,6 +465,11 @@ class Api::V2::ApplicationController < ActionController::API
     else
       @auth_errors = cmd.errors
     end
+  end
+
+  # What ApiUserSelfGuard checks: the attributes this version writes.
+  def self_update_attributes
+    @body
   end
 
   # Nullifying strong params for API

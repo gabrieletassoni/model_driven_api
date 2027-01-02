@@ -475,6 +475,7 @@ repositories not indexed). The v3 contract is held by this gem's tests and ADRs 
 | MDA-053 | other | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
 | MDA-054 | data integrity | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
 | MDA-055 | security | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
+| MDA-168 | security | confirmed | `test/requests/api/user_self_guard_test.rb` |
 | MDA-056 | data integrity | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
 | MDA-057 | security | confirmed | `test/requests/api/v3/jsonapi_test.rb` |
 
@@ -519,6 +520,11 @@ re-authorizes after the change as MDA-040. Fixed in 3.25.0 ([#18](https://github
 
 **MDA-054 v3 ignores `a`.** Given `?a=x` on a v3 CRUD action, then it is ignored (200); only v3 custom
 actions read `a`/`json_attrs` (400 if not a hash, MDA-107).
+
+**MDA-168 The self-guard follows the record.** Given the caller's own User record, when it is updated or deleted
+through any path that reaches it (`users/1`, `user/1`, `users/01`, v2 `users/0/multi?ids=1`), then the rule of
+MDA-044 and MDA-045 applies: 403, and in a multi action no record changes. Other Users' records, and a
+`/custom_action/` route, stay with the abilities and the action.
 
 **MDA-055 v3 users: the self-guard.** The rule of MDA-044 and MDA-045 (`ApiUserSelfGuard`, shared with
 v2) on `data.attributes`: own `admin`/`locked`/roles → 403 `{"error":"You cannot demote
@@ -621,7 +627,7 @@ check runs first (`authorize! :index, Role`, or the loaded record). Given the se
 `security.authorize_custom_actions` off or unset (the default in 3.25.0), the `/custom_action/` form
 runs no CanCan check: each action authorizes itself, or not. Given it `"true"` (also `1`, `yes`,
 `on`), every custom action of either form first needs `can :<action>, <loaded record or model>`
-(`can :echo, Role`), 403 otherwise; public and subject actions are exempt. A host turns it on only
+(`can :echo, Role`), 403 otherwise; public actions on their own route and subject actions are exempt. A host turns it on only
 after its abilities cover every action its frontends call and the frontend developer confirmed.
 Fixed in 3.25.0 ([#20](https://github.com/gabrieletassoni/model_driven_api/issues/20)): before it, no switch existed.
 
@@ -684,8 +690,7 @@ renewed. An expired or forged subject token still gets 401.
 
 **MDA-072 Registries.** `public_action`, `subject_action` (also public) and `subject_login_action`
 (also public) register per endpoint class name; `forget_subject_action :name` removes all three.
-`Endpoints::<Classify(ctrl)>` is loaded (`safe_constantize`) before the checks, once per request;
-it never falls back to a top-level constant.
+`Endpoints::<the path's model>` is loaded (`safe_constantize`) before the checks, once per request; it never falls back to a top-level constant.
 
 **MDA-073 OpenAPI descriptions are documentation only.** `self.desc 'Model', :action, {...}` stores
 the action's OpenAPI definition (used by `info/openapi`); nothing validates a request against it.
@@ -754,12 +759,14 @@ host's: only its own script, no framing, no `form-action` (Chrome would refuse t
 /api/v2/roles/custom_action/open_to_all?do=user_only`, then `open_to_all` runs, never `user_only`. `?do=` on a
 CRUD path names an action too, but never skips the JWT, whatever the action.
 
-**MDA-166 No parameter names an action.** Given `action_name` and `ctrl` in the query or the body of a path that
-is no `/custom_action/` route, then they change no check: 401 without credentials (CRUD, `info/*`, `raw/sql`,
-v2 and v3), 403 to a User without the permission (`show`, `destroy`).
+**MDA-166 No parameter names an action or a model.** Given `action_name`, `ctrl` or `path` in the query or the
+body, then they change nothing: 401 without credentials (CRUD, `info/*`, `raw/sql`, v2 and v3), 403 to a User
+without the permission (`show`, `destroy`), and the model is the path's. An endpoint without a model of its name
+has no public or subject action.
 
-**MDA-167 `do=` and subjects.** A subject action asked with `?do=` needs the subject's token (401 to a User's
-JWT), and the subject id and `response_headers` a client sends are dropped as on the route.
+**MDA-167 `do=` and subjects.** A subject action runs only by its route. Asked with `?do=`, a User's JWT answers
+401 and a subject's token does not pass the CRUD permission check; the subject id and `response_headers` a client
+sends are dropped as on the route.
 
 ## PushSubscriber endpoints
 
