@@ -211,10 +211,11 @@ class Api::V2::ApplicationController < ActionController::API
   # Custom actions are self-contained and handle their own authorization logic;
   # the generic CanCan model-level check is not applicable to them.
   def custom_action?
-    params[:action_name].present?
+    Api::CustomActionDispatcher.routed_name(request).present?
   end
 
   # Returns true only for custom actions declared as public (no JWT required).
+  # Only by its route: the same action asked with ?do= is a CRUD path's, which needs the JWT.
   # Forces autoloading of the Endpoints::<Model> class so the public_action_registry
   # is populated before authenticate_request checks it.
   def public_custom_action?
@@ -262,7 +263,8 @@ class Api::V2::ApplicationController < ActionController::API
   # falls back to a top-level constant (Endpoints::String is nil), so only an existing Endpoints::*
   # class can be loaded from the path segment.
   def endpoint_model_name
-    @endpoint_model_name ||= params[:ctrl].to_s.classify.tap { |name| "Endpoints::#{name}".safe_constantize }
+    @endpoint_model_name ||= (params[:ctrl].presence || params[:path].to_s.split("/").first || controller_name)
+                             .to_s.classify.tap { |name| "Endpoints::#{name}".safe_constantize }
   end
 
   def class_exists?(class_name)

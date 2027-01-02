@@ -601,6 +601,9 @@ analytics), MyApp maintenance (report, free report, free task, messages, push).
 | MDA-153 | host contract | confirmed | `test/requests/api/subject_oauth_start_test.rb` |
 | MDA-154 | host contract | confirmed | `test/requests/api/subject_oauth_start_test.rb` |
 | MDA-155 | security | confirmed | `test/requests/api/subject_oauth_start_test.rb` |
+| MDA-165 | security | confirmed | `test/requests/api/custom_action_name_test.rb` |
+| MDA-166 | security | confirmed | `test/requests/api/custom_action_name_test.rb` |
+| MDA-167 | security | confirmed | `test/requests/api/custom_action_name_test.rb` |
 
 **MDA-058 Two ways to call an action.** Given an endpoint action `Endpoints::Role#echo(params)`
 returning `[body, 201]`, when `GET /api/v2/roles/custom_action/echo` (or `/api/v3/...`, or any verb on
@@ -746,6 +749,17 @@ Base64 characters, or a query Rails cannot read (`%FF`) → back to the app with
 
 **MDA-155 The start's page.** `Cache-Control: no-store`; a Content-Security-Policy of its own, whatever the
 host's: only its own script, no framing, no `form-action` (Chrome would refuse the redirect to the provider).
+
+**MDA-165 The route wins over `do=`.** Given a public action, when `GET
+/api/v2/roles/custom_action/open_to_all?do=user_only`, then `open_to_all` runs, never `user_only`. `?do=` on a
+CRUD path names an action too, but never skips the JWT, whatever the action.
+
+**MDA-166 No parameter names an action.** Given `action_name` and `ctrl` in the query or the body of a path that
+is no `/custom_action/` route, then they change no check: 401 without credentials (CRUD, `info/*`, `raw/sql`,
+v2 and v3), 403 to a User without the permission (`show`, `destroy`).
+
+**MDA-167 `do=` and subjects.** A subject action asked with `?do=` needs the subject's token (401 to a User's
+JWT), and the subject id and `response_headers` a client sends are dropped as on the route.
 
 ## PushSubscriber endpoints
 

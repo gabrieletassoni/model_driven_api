@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Security
+- Only the route, or `?do=`, names a Custom Action (MDA-165..167). Until now `action_name` and `ctrl` sent as
+  plain parameters were trusted on any path: naming a public action skipped authentication, naming any action
+  skipped the permission check of `show` and `destroy`, and `?do=` on a public action's path ran another action
+  of that endpoint without credentials. With `?do=` a User could also run a subject action under a subject id of
+  their choosing: it now needs the subject's token. **Update every installation.**
+
 ### Added
 - Cookie mode, first step ([#57](https://github.com/gabrieletassoni/model_driven_api/issues/57), ADR 0009,
   MDA-156..164): with `THECORE_SESSION_MODE=cookie` a browser signs in with email and password and works
