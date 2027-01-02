@@ -1,6 +1,8 @@
 # Browser sessions in an HttpOnly cookie set by this backend
 
-**Status**: accepted, not implemented yet (2027-01-01, private ticket 7261)
+**Status**: accepted (2027-01-01, private ticket 7261). Implemented: the sign-in with credentials, the cookie's
+renewal, CSRF, CORS and the boot checks (#57). Not yet: logout and the public endpoint (#58), the Users' OAuth
+callback (#59), non-User subjects (#60), Action Cable (thecore_backend_commons#49)
 
 Frontends keep the User's JWT in `localStorage`, where any script running in the page (an XSS, a
 compromised library) can read it and take it away. Frontend and backend are always deployed on the same

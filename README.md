@@ -86,6 +86,41 @@ A locked user (`users.locked`) gets the same answer as a wrong password, and a t
 
 When `ALLOW_MULTISESSIONS=false`, each login invalidates all previous tokens for the user (stored in the `used_tokens` table), and each renewal invalidates the token just used: always send the latest `Token`.
 
+### Session mode: browsers without the token
+
+`THECORE_SESSION_MODE` says how browsers hold the session, one mode per installation ([ADR 0009](docs/adr/0009-browser-sessions-in-an-httponly-cookie.md)):
+
+- **`legacy`** (default, also when unset or blank): everything above, the frontend stores the token itself.
+- **`cookie`**: the backend keeps the JWT in the cookie `__Host-thecore_session` (`HttpOnly`, `Secure`, `SameSite=Strict`, host-only, gone when the browser closes), renewed on every authenticated answer. No answer to a browser carries a `Token` header.
+
+Any other value stops the boot, and so does `cookie` with `CORS_ORIGINS` missing, blank or containing `*`: list the exact origins of the frontends. Frontends and backend must be on the same site (e.g. sibling subdomains), over HTTPS. Cookies ignore the port: two backends in cookie mode need two host names.
+
+A frontend in cookie mode:
+
+```js
+// Sign in: the answer is the user's JSON and sets the cookie.
+await fetch(`${API}/api/v2/authenticate`, {
+  method: "POST",
+  credentials: "include",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ auth: { email, password } }),
+});
+
+// Every write (any method but GET and HEAD), and every custom action with any method, needs X-Thecore-CSRF.
+await fetch(`${API}/api/v2/items/1`, {
+  method: "PATCH",
+  credentials: "include",
+  headers: { "Content-Type": "application/json", "X-Thecore-CSRF": "1" },
+  body: JSON.stringify({ item: { name: "New name" } }),
+});
+```
+
+- A write with the cookie from an origin not in `CORS_ORIGINS` (a sibling subdomain and the backend's own pages included), or without the header, answers `403`: nothing runs and the session is not renewed. A login from such an origin answers `403` too.
+- Do not send `Authorization`: when both are sent it wins over the cookie, and the answer renews neither.
+- With `ALLOW_MULTISESSIONS=false` each answer retires the cookie just used, so send requests one at a time, as with the header.
+
+Clients that are not browsers send no `Origin` and use `Authorization: Bearer` and the `Token` header in either mode.
+
 ### Bearer token usage (v2 and v3)
 
 A user's JWT is accepted **only** as `Authorization: Bearer <jwt>` (3.25.0): a bare token or another scheme answers `401`.
@@ -154,8 +189,11 @@ SUBJECT_OAUTH_RETURN_URL=https://app.example.com/#/
 SECRET_KEY_BASE=...
 SESSION_TIMEOUT_IN_MINUTES=31
 
-# Session mode: "false" enables token blacklisting
+# Single session: "false" enables token blacklisting
 ALLOW_MULTISESSIONS=true
+
+# How browsers hold the session: legacy (default) or cookie, which needs CORS_ORIGINS with exact origins
+THECORE_SESSION_MODE=legacy
 
 # CORS (3.25.0): origins allowed on /api/*, /cable, /rails/active_storage/* and (3.25.2) the Active Storage
 # routes under config.active_storage.routes_prefix (/blobs/*, /disk/*, /representations/* with prefix "/"); unset = any origin

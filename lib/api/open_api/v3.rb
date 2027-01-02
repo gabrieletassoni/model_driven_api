@@ -25,7 +25,7 @@ module Api
             "post" => {
               "summary" => "Authenticate",
               "tags" => ["Authentication"],
-              "description" => "Exchange email/password for a JWT. The token is returned in the `Token` response header.",
+              "description" => "Exchange email/password for a JWT. The token is returned in the `Token` response header; in cookie mode a browser (a request with an Origin) gets the HttpOnly session cookie instead.",
               "requestBody" => {
                 "required" => true,
                 "content" => {
@@ -51,6 +51,7 @@ module Api
                   "headers" => { "Token" => { "description" => "JWT", "schema" => { "type" => "string" } } },
                 },
                 "401" => { "description" => "Unauthorized" },
+                "403" => { "description" => "Cookie mode: the Origin is not in CORS_ORIGINS" },
               },
             },
           },
@@ -336,6 +337,8 @@ module Api
 
           `POST /authenticate` → JWT in `Token` response header. Pass as `Authorization: Bearer <token>`.
           Every successful request renews the token — always read and store the new `Token` header.
+
+          #{browser_session_description}
 
           ### Content negotiation
 

@@ -23,7 +23,8 @@ module ApiSubjectSessionRequests
 
   def apply_endpoint_response_headers
     headers = params.delete(:response_headers)
-    return unless headers.is_a?(Hash)
+    # Cookie mode: a User's browser never sees a token, whoever issued it (MDA-160).
+    return if @token_withheld || !headers.is_a?(Hash)
 
     headers.slice(*ENDPOINT_RESPONSE_HEADERS).each { |name, value| response.set_header(name, value) }
   end

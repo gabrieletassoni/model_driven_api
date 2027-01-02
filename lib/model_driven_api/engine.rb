@@ -20,6 +20,11 @@ module ModelDrivenApi
       ModelDrivenApi.enforce_utc!(app.config.time_zone, db_zone)
     end
 
+    # The Session mode (ADR 0009): a configuration that is refused stops the boot.
+    initializer :enforce_session_mode do
+      Api::BrowserSession.enforce_configuration!
+    end
+
     # Says at every server boot when raw/sql runs without the thecore_raw role (host ADR 0048 §9,
     # private ticket 6093). Only for `rails server`: rake tasks such as assets:precompile in an image build
     # have no database to ask.

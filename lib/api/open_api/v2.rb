@@ -7,7 +7,7 @@ module Api
             "post": {
               "summary": "Authenticate",
               "tags": ["Authentication"],
-              "description": "Authenticate the user and return a JWT token in the header and the current user as body.",
+              "description": "Authenticate the user and return a JWT token in the header and the current user as body. In cookie mode a browser (a request with an Origin) gets the HttpOnly session cookie instead of the header.",
               "security": [
                 "basicAuth": [],
               ],
@@ -59,6 +59,9 @@ module Api
                 },
                 "401": {
                   "description": "Unauthorized",
+                },
+                "403": {
+                  "description": "Cookie mode: the Origin is not in CORS_ORIGINS",
                 },
               },
             },
@@ -834,6 +837,8 @@ If the `authenticate_request` fails (e.g., token expired, invalid signature):
 * The controller returns an unauthenticated error (`unauthenticated!`).
 * The execution halts, and the line generating the new header is never reached.
 * **Result:** The client receives a 401 error and **no new token**, signaling that the user must perform the **Initial Authentication** (login) again.
+
+#{browser_session_description}
 
 ---
 
