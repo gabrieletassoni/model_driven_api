@@ -301,12 +301,17 @@ class Api::V2::ApplicationController < ActionController::API
   # authenticated another way gets nothing: no new token is issued either, since in single session it
   # would retire the one the client still holds.
   def renew_session(jwt)
-    @token_withheld = jwt&.from_cookie? || Api::BrowserSession.browser?(request)
-    if jwt&.from_cookie?
+    @session_in_cookie = jwt&.from_cookie?
+    if @session_in_cookie
       Api::BrowserSession.store(response, JsonWebToken.renew(@current_user.id, jwt.token))
-    elsif !@token_withheld
+    elsif !token_withheld?
       response.set_header("Token", JsonWebToken.renew(@current_user.id, jwt&.token))
     end
+  end
+
+  # Whether the answer to this User must not carry a token: cookie mode, and the client is a browser.
+  def token_withheld?
+    @current_user.present? && (@session_in_cookie || Api::BrowserSession.browser?(request))
   end
 
   # Cookie mode's CSRF check (MDA-159, MDA-160): 403 before anything runs, the session not renewed.

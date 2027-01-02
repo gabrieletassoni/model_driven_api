@@ -3,8 +3,8 @@
 ### Added
 - Cookie mode, first step ([#57](https://github.com/gabrieletassoni/model_driven_api/issues/57), ADR 0009,
   MDA-156..164): with `THECORE_SESSION_MODE=cookie` a browser signs in with email and password and works
-  through an `HttpOnly` cookie (`__Host-thecore_session`) that every authenticated answer renews; no answer
-  to a browser carries the `Token` header. Writes with the cookie need an `Origin` listed in `CORS_ORIGINS`
+  through an `HttpOnly` cookie (`__Host-thecore_session`) that every authenticated answer renews; neither the
+  login nor an authenticated answer gives a browser the `Token` header. Writes with the cookie need an `Origin` listed in `CORS_ORIGINS`
   and the header `X-Thecore-CSRF: 1`, Custom Actions the header with any method: 403 otherwise. CORS allows
   credentials and that header in this mode only. The boot fails on an unknown mode, and in cookie mode when
   `CORS_ORIGINS` is missing, blank or contains `*`. Nothing changes with the variable unset or `legacy`, nor

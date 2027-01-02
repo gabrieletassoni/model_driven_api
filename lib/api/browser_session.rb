@@ -3,9 +3,9 @@
 module Api
   # How browsers hold a User's session on this installation: the Session mode (ADR 0009), from
   # THECORE_SESSION_MODE. In `legacy`, the default, the frontend stores the token itself and nothing here
-  # applies. In `cookie` the backend keeps the JWT in a cookie scripts cannot read, and no answer to a
-  # browser carries it. A browser is a request with an Origin: other clients keep the Token header and
-  # Authorization: Bearer in either mode.
+  # applies. In `cookie` the backend keeps the JWT in a cookie scripts cannot read, and neither the
+  # login nor an authenticated answer gives it to a browser. A browser is a request with an Origin: other
+  # clients keep the Token header and Authorization: Bearer in either mode.
   module BrowserSession
     MODES = %w[legacy cookie].freeze
     # The __Host- prefix makes the browser itself refuse the cookie unless it is Secure, host-only and on

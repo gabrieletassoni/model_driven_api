@@ -4,8 +4,8 @@
 # request, so refusals carry it too; a subject action runs only with a valid subject token, which
 # every answer renews in the Token header.
 #
-# Relies on the including controller's custom_action? and endpoint_model_name; the controller's
-# authenticate_request calls authenticate_subject and authenticated_subject_on_info_action?.
+# Relies on the including controller's custom_action?, endpoint_model_name and token_withheld?;
+# the controller's authenticate_request calls authenticate_subject and authenticated_subject_on_info_action?.
 module ApiSubjectSessionRequests
   extend ActiveSupport::Concern
 
@@ -24,7 +24,7 @@ module ApiSubjectSessionRequests
   def apply_endpoint_response_headers
     headers = params.delete(:response_headers)
     # Cookie mode: a User's browser never sees a token, whoever issued it (MDA-160).
-    return if @token_withheld || !headers.is_a?(Hash)
+    return if token_withheld? || !headers.is_a?(Hash)
 
     headers.slice(*ENDPOINT_RESPONSE_HEADERS).each { |name, value| response.set_header(name, value) }
   end

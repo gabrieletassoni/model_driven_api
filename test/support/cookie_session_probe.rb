@@ -49,6 +49,11 @@ module CookieSessionProbe
 
   def single_session(&) = with_env('ALLOW_MULTISESSIONS' => 'false', &)
 
+  def assert_refused(label)
+    assert_response :forbidden, label
+    assert_no_session_in_answer
+  end
+
   def assert_no_session_in_answer
     assert_nil response.headers['Token']
     assert_nil set_cookie

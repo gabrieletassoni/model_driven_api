@@ -91,7 +91,7 @@ When `ALLOW_MULTISESSIONS=false`, each login invalidates all previous tokens for
 `THECORE_SESSION_MODE` says how browsers hold the session, one mode per installation ([ADR 0009](docs/adr/0009-browser-sessions-in-an-httponly-cookie.md)):
 
 - **`legacy`** (default, also when unset or blank): everything above, the frontend stores the token itself.
-- **`cookie`**: the backend keeps the JWT in the cookie `__Host-thecore_session` (`HttpOnly`, `Secure`, `SameSite=Strict`, host-only, gone when the browser closes), renewed on every authenticated answer. No answer to a browser carries a `Token` header.
+- **`cookie`**: the backend keeps the JWT in the cookie `__Host-thecore_session` (`HttpOnly`, `Secure`, `SameSite=Strict`, host-only, gone when the browser closes), renewed on every authenticated answer. No answer to a User's browser carries a `Token` header, except the OAuth callback ([#59](https://github.com/gabrieletassoni/model_driven_api/issues/59)); [subject sessions](docs/adr/0007-sessions-for-non-user-subjects.md) still use theirs ([#60](https://github.com/gabrieletassoni/model_driven_api/issues/60)).
 
 Any other value stops the boot, and so does `cookie` with `CORS_ORIGINS` missing, blank or containing `*`: list the exact origins of the frontends. Frontends and backend must be on the same site (e.g. sibling subdomains), over HTTPS. Cookies ignore the port: two backends in cookie mode need two host names.
 
@@ -123,7 +123,7 @@ Clients that are not browsers send no `Origin` and use `Authorization: Bearer` a
 
 ### Bearer token usage (v2 and v3)
 
-A user's JWT is accepted **only** as `Authorization: Bearer <jwt>` (3.25.0): a bare token or another scheme answers `401`.
+Apart from the cookie of cookie mode, a user's JWT is accepted **only** as `Authorization: Bearer <jwt>` (3.25.0): a bare token or another scheme answers `401`.
 
 ```http
 GET /api/v2/items

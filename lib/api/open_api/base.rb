@@ -13,10 +13,10 @@ module Api
         <<~MARKDOWN.chomp
           ### Browsers: session mode `#{Api::BrowserSession.cookie_mode? ? 'cookie' : 'legacy'}` (`THECORE_SESSION_MODE`)
 
-          In `legacy` mode, the default, a browser stores the token itself, as any other client. In `cookie` mode the backend keeps it in an `HttpOnly` cookie, renewed on every authenticated answer, and no answer to a browser carries a `Token` header:
+          In `legacy` mode, the default, a browser stores the token itself, as any other client. In `cookie` mode the backend keeps it in an `HttpOnly` cookie, renewed on every authenticated answer, and neither the login nor an authenticated answer gives a browser the `Token` header:
 
           * send every request with credentials (`fetch(url, { credentials: "include" })`), and no `Authorization` header: when both are sent, `Authorization` wins;
-          * send `X-Thecore-CSRF: 1` on every write (any method but GET and HEAD) and on every custom action, with any method;
+          * send `#{Api::BrowserSession::CSRF_HEADER}: 1` on every write (any method but GET and HEAD) and on every custom action, with any method;
           * writes are accepted only from the origins in `CORS_ORIGINS`. Otherwise the answer is 403, nothing runs and the session is not renewed.
 
           Clients that are not browsers send no `Origin` and use `Authorization: Bearer` and the `Token` header in either mode.

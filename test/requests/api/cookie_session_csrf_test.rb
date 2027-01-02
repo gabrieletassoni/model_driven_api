@@ -32,11 +32,6 @@ class CookieSessionCsrfTest < ActionDispatch::IntegrationTest
   end
   teardown { @unstub.call }
 
-  def assert_refused(label)
-    assert_response :forbidden, label
-    assert_no_session_in_answer
-  end
-
   test 'MDA-159 a write with the cookie needs a listed Origin and the CSRF header: 403, nothing runs' do
     FORGED.each do |label, headers|
       sent = with_cookie(token_for, headers)
@@ -94,6 +89,8 @@ class CookieSessionCsrfTest < ActionDispatch::IntegrationTest
         get path, headers: with_cookie(token_for, headers)
         assert_refused(path)
       end
+      head path, headers: with_cookie(token_for, {})
+      assert_refused(path)
       post path.sub("/#{@role.id}", ''), headers: with_cookie(token_for, CSRF)
       assert_refused(path)
     end

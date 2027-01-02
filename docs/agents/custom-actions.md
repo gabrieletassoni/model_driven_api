@@ -76,7 +76,7 @@ class Endpoints::Employee < NonCrudEndpoints
 end
 ```
 
-`Api::V2::ApplicationController` (v3 too) then: answers 401 to a subject action without a valid subject token (a User's JWT included); sets the subject id param, dropping the client's value; renews the token in `Token`; puts `Access-Control-Allow-Headers` on every answer of a subject or subject login action, set before authentication so refusals carry it. `params[:response_headers]` set by any custom action is applied after it runs, `Token` only; a client-sent `response_headers` is dropped first. `info/ntp` (the `info_actions`) also answers a valid subject token, renewing it; otherwise it authenticates the User as before. A subject token never authenticates as a User anywhere. Tests declaring a probe action undo it with `Endpoints::X.forget_subject_action :name`.
+`Api::V2::ApplicationController` (v3 too) then: answers 401 to a subject action without a valid subject token (a User's JWT included); sets the subject id param, dropping the client's value; renews the token in `Token`; puts `Access-Control-Allow-Headers` on every answer of a subject or subject login action, set before authentication so refusals carry it. `params[:response_headers]` set by any custom action is applied after it runs, `Token` only, except to a User's browser in cookie mode (MDA-160); a client-sent `response_headers` is dropped first. `info/ntp` (the `info_actions`) also answers a valid subject token, renewing it; otherwise it authenticates the User as before. A subject token never authenticates as a User anywhere. Tests declaring a probe action undo it with `Endpoints::X.forget_subject_action :name`.
 
 ## OAuth sign-in for subjects (ADR 0008, model_driven_api#47)
 
