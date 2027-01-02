@@ -4,8 +4,9 @@
 # request, so refusals carry it too; a subject action runs only with a valid subject token, which
 # every answer renews in the Token header.
 #
-# Relies on the including controller's custom_action?, endpoint_model_name and token_withheld?;
-# the controller's authenticate_request calls authenticate_subject and authenticated_subject_on_info_action?.
+# Relies on the including controller's custom_action?, endpoint_model_name, requested_model
+# and token_withheld?; the controller's authenticate_request calls authenticate_subject and
+# authenticated_subject_on_info_action?.
 module ApiSubjectSessionRequests
   extend ActiveSupport::Concern
 
@@ -15,7 +16,7 @@ module ApiSubjectSessionRequests
 
   included do
     # Declared on inclusion, so they run before the controller's own authenticate_request.
-    before_action :drop_client_supplied_session_params, if: :custom_action?
+    before_action :drop_client_supplied_session_params, if: :named_action
     before_action :set_subject_cors_headers, if: :subject_facing_action?
   end
 
@@ -36,8 +37,13 @@ module ApiSubjectSessionRequests
     params.delete(:current_user_id)
   end
 
+  # The action this request would run, by route or by ?do= (MDA-167).
+  def named_action
+    Api::CustomActionDispatcher.name(params, request).presence
+  end
+
   def subject_custom_action?
-    custom_action? && NonCrudEndpoints.subject_action?(endpoint_model_name, params[:action_name].to_s)
+    named_action.present? && NonCrudEndpoints.subject_action?(endpoint_model_name, named_action.to_s)
   end
 
   def subject_facing_action?
@@ -93,11 +99,7 @@ module ApiSubjectSessionRequests
   def subject_refused_path_exists?
     return true if controller_name == "info"
 
-    model = begin
-      Api::ModelResolver.resolve(params, controller_path, controller_name)
-    rescue Api::ModelResolver::NotFound
-      nil
-    end
+    model = requested_model
     action = Api::CustomActionDispatcher.name(params, request)
     return Api::CustomActionDispatcher.action?(model, action.to_s) if action
 

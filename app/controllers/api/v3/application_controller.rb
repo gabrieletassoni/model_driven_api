@@ -81,6 +81,10 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     custom_action?
   end
 
+  def self_update_attributes
+    jsonapi_attributes
+  end
+
   # v2's read check, with a JSON:API envelope.
   def render_existing(existing)
     authorize! :show, existing
@@ -159,8 +163,10 @@ class Api::V3::ApplicationController < Api::V2::ApplicationController
     (params.dig("page", "size") || Pagy::DEFAULT[:limit] || 20).to_i
   end
 
+  # An object, as JSON:API has it: anything else (an array of pairs) is no attributes.
   def jsonapi_attributes
-    (params.dig("data", "attributes") || {}).to_h
+    attributes = params.dig("data", "attributes")
+    attributes.is_a?(Hash) ? attributes : {}
   end
 
   # Hybrid sideloading: json_attrs[:include] keys are the default;

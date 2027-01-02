@@ -31,13 +31,15 @@ module Api
     # The action a request names: `?do=<name>`, or `?do=<name>-<token>` (the documented form of
     # machine clients, e.g. RFID readers: the token after the first dash is read by
     # thecore-example-overrides' AuthorizeMachine2Machine, an action name never has a dash), or the
-    # :action_name of a /custom_action/ path. nil when it names none.
+    # :action_name of a /custom_action/ path, which wins. nil when it names none.
     def self.name(params, request)
-      if params[:do].present?
-        params[:do].to_s.split("-", 2).first
-      elsif request.url.include?("/custom_action/")
-        params[:action_name]
-      end
+      routed_name(request) || (params[:do].to_s.split("-", 2).first if params[:do].present?)
+    end
+
+    # The action of a /custom_action/ route, nil on any other. Never params[:action_name], which a client
+    # can send on every path: authentication and permissions are skipped on the strength of it (MDA-166).
+    def self.routed_name(request)
+      request.path_parameters[:action_name].presence
     end
 
     # Whether +model+ serves the custom action +name+, by the same rule #call dispatches with:
